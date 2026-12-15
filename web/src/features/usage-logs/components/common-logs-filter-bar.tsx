@@ -39,13 +39,18 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { getEnabledModels } from '@/features/channels/api'
 import { getGroups } from '@/features/users/api'
 import { useMediaQuery } from '@/hooks'
-import { getUserGroups } from '@/lib/api'
+import { getUserGroups, getUserModels } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { LOG_TYPE_ALL_VALUE, LOG_TYPE_FILTERS } from '../constants'
 import { buildSearchParams } from '../lib/filter'
+import {
+  twinloModelFilterText,
+  twinloModelFilterValue,
+} from '../lib/twinlo-model-filter'
 import { getDefaultTimeRange } from '../lib/utils'
 import type { CommonLogFilters } from '../types'
 import { CommonLogsStats } from './common-logs-stats'
@@ -137,6 +142,22 @@ export function CommonLogsFilterBar<TData>(
     queryFn: async () => requireServerSuccess(await getUserGroups()),
     enabled: !isAdmin,
   })
+  // Twinlo: models for the model filter's dropdown.
+  const { data: modelList } = useQuery({
+    queryKey: isAdmin ? ['enabled-models'] : ['user-models'],
+    queryFn: async () =>
+      requireServerSuccess(
+        await (isAdmin ? getEnabledModels() : getUserModels())
+      ),
+  })
+  const modelNames = useMemo(
+    () => [...new Set(modelList?.data ?? [])].sort(),
+    [modelList]
+  )
+  const modelOptions = useMemo(
+    () => modelNames.map((name) => ({ label: name, value: name })),
+    [modelNames]
+  )
   const groupOptions = useMemo(() => {
     const groups = isAdmin
       ? (adminGroups?.data ?? [])
@@ -336,10 +357,17 @@ export function CommonLogsFilterBar<TData>(
   )
   const modelFilter = (
     <LogsFilterField>
-      <LogsFilterInput
+      <Combobox
+        options={modelOptions}
+        allowCustomValue
+        aria-label={t('Model Name')}
+        emptyText={t('No model found.')}
         placeholder={t('Model Name')}
-        value={filters.model || ''}
-        onChange={(e) => handleChange('model', e.target.value)}
+        className='h-8 min-w-0 text-sm leading-5'
+        value={twinloModelFilterText(filters.model)}
+        onValueChange={(value) =>
+          handleChange('model', twinloModelFilterValue(value ?? '', modelNames))
+        }
         onKeyDown={handleKeyDown}
       />
     </LogsFilterField>

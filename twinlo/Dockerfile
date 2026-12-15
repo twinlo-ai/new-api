@@ -22,9 +22,10 @@ COPY ./VERSION /build/VERSION
 
 # Lint and type check our front-end files: docker buildx build --target web-check
 FROM web-deps AS web-check
-ARG CHECK_PATHS="src/features/home/twinlo src/features/home/index.tsx src/features/usage-logs/components/columns/twinlo-task-settlement.ts src/features/usage-logs/components/columns/common-logs-columns.tsx src/features/twinlo-upstream src/routes/_authenticated/twinlo-upstream src/features/users/lib/twinlo-discount.ts src/features/users/components/users-mutate-drawer.tsx src/features/users/components/twinlo-model-discounts.tsx src/hooks/use-sidebar-data.ts src/features/pricing/components/twinlo-task-tier-prices.tsx src/features/pricing/lib/twinlo-tier-label.ts src/features/system-settings/security/twinlo-admin-ip-section.tsx"
+ARG CHECK_PATHS="src/features/home/twinlo src/features/home/index.tsx src/features/usage-logs/components/columns/twinlo-task-settlement.ts src/features/usage-logs/components/columns/common-logs-columns.tsx src/features/twinlo-upstream src/routes/_authenticated/twinlo-upstream src/features/users/lib/twinlo-discount.ts src/features/users/components/users-mutate-drawer.tsx src/features/users/components/twinlo-model-discounts.tsx src/hooks/use-sidebar-data.ts src/features/pricing/components/twinlo-task-tier-prices.tsx src/features/pricing/lib/twinlo-tier-label.ts src/features/system-settings/security/twinlo-admin-ip-section.tsx src/features/usage-logs/lib/twinlo-model-filter.ts src/features/usage-logs/lib/__tests__/twinlo-model-filter.test.ts src/features/usage-logs/components/common-logs-filter-bar.tsx"
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bunx oxlint -c .oxlintrc.json ${CHECK_PATHS} && \
+    bunx vitest run src/features/usage-logs/lib/__tests__/twinlo-model-filter.test.ts && \
     ! (bunx tsc -b 2>&1 | grep -E "features/(home|usage-logs|twinlo-upstream|users)|features/pricing/(components|lib/twinlo)|layout/components|use-sidebar-data|twinlo-upstream")
 
 FROM web-deps AS web
