@@ -52,6 +52,20 @@ func TestConvertTwinloUpstreamRejectsUnknownVideoTier(t *testing.T) {
 	assert.True(t, strings.Contains(err.Error(), "unsupported video tier"))
 }
 
+func TestTwinloUpstreamUnknownPriceFunctions(t *testing.T) {
+	// upstream's per-second video price: it compiles, but billing cannot run it
+	upstream := `param("resolution") == "480P" ? tier("480P", per_input_second(0.30) + per_output_second(0.30)) : tier("720P", per_input_second(0.60) + per_output_second(0.60))`
+	unknown, err := billingexpr.TwinloUnknownNames(upstream)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"per_input_second", "per_output_second"}, unknown)
+
+	ours, err := convertTwinloUpstreamExpr(`(tier("off_peak", p * 1 + c * 4)) * (weekday("Asia/Shanghai") >= 1 ? 2 : 1)`, false, testTwinloUpstreamFactor)
+	require.NoError(t, err)
+	unknown, err = billingexpr.TwinloUnknownNames(ours)
+	require.NoError(t, err)
+	assert.Empty(t, unknown)
+}
+
 func TestApplyTwinloUpstreamPriceReportsChanges(t *testing.T) {
 	ratio, completion, price := map[string]float64{}, map[string]float64{}, map[string]float64{}
 	mode, expr := map[string]string{}, map[string]string{}

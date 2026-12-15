@@ -86,6 +86,12 @@ export function problemText(problem: string, lang: Lang): string {
   if (PROBLEM[problem]) return PROBLEM[problem]
   const prefix = 'price not converted: '
   if (problem.startsWith(prefix)) {
+    const unsupported = /^upstream prices with (.+), which our billing does not support$/.exec(
+      problem.slice(prefix.length)
+    )
+    if (unsupported) {
+      return `上游用 ${unsupported[1]} 计价，我们的计费不支持这种算法，没有同步价格，也不能上架。`
+    }
     return `价格换算失败：${problem.slice(prefix.length)}`
   }
   return problem

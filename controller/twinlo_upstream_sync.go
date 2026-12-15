@@ -589,7 +589,11 @@ func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 			item.Prices, item.PeakHours = twinloUpstreamPriceLines(entry, video, factor)
 			ours, convErr := convertTwinloUpstreamPrice(entry, video, factor)
 			if convErr == nil && ours.mode == billing_setting.BillingModeTieredExpr {
-				if _, compileErr := billingexpr.CompileFromCache(ours.expr); compileErr != nil {
+				if unknown, _ := billingexpr.TwinloUnknownNames(ours.expr); len(unknown) > 0 {
+					// e.g. per-second video prices: written as is they would be
+					// upstream's own amounts, and billing could not run them.
+					convErr = fmt.Errorf("upstream prices with %s, which our billing does not support", strings.Join(unknown, ", "))
+				} else if _, compileErr := billingexpr.CompileFromCache(ours.expr); compileErr != nil {
 					convErr = compileErr
 				} else if video && videoSchema != nil && !billing_setting.TaskExprCompatible(ours.expr, videoSchema) {
 					convErr = errors.New("the converted price does not fit the video plugin's usage facts")

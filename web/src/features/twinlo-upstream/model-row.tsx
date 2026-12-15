@@ -187,7 +187,11 @@ export function ModelRow(props: {
         </div>
         <div className='flex items-center gap-1' onClick={stop} onKeyDown={stop} role='presentation'>
           {model.available && model.status !== 'listed' && (
-            <Button size='sm' onClick={() => props.onStatus('listed')} disabled={props.busy}>
+            <Button
+              size='sm'
+              onClick={() => props.onStatus('listed')}
+              disabled={props.busy || Boolean(model.problem)}
+            >
               {text.list}
             </Button>
           )}
