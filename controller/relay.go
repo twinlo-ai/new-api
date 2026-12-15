@@ -805,6 +805,7 @@ func executeTaskSubmissionWith(
 		OriginModelName: relayInfo.OriginModelName,
 		PerCallBilling:  common.StringsContains(constant.TaskPricePatches, relayInfo.OriginModelName) || relayInfo.PriceData.UsePrice,
 		TieredSnapshot:  relayInfo.TieredBillingSnapshot,
+		UserDiscount:    model.GetUserModelDiscount(relayInfo.UserId, relayInfo.OriginModelName), // Twinlo
 	}
 	task.Quota = result.Quota
 	task.Data = result.TaskData

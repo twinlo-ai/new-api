@@ -195,6 +195,9 @@ type TaskBillingContext struct {
 	OriginModelName string                       `json:"origin_model_name,omitempty"` // 模型名称，必须为OriginModelName
 	PerCallBilling  bool                         `json:"per_call_billing,omitempty"`  // 按次计费：跳过轮询阶段的差额结算
 	TieredSnapshot  *billingexpr.BillingSnapshot `json:"tiered_snapshot,omitempty"`
+	// Twinlo: the account discount GroupRatio includes, so settlement and
+	// refund logs can name it as the submit log does.
+	UserDiscount float64 `json:"user_discount,omitempty"`
 }
 
 // ResultRetrievable reports whether retrieval surfaces (native query routes,

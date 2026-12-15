@@ -164,6 +164,9 @@ func taskBillingOther(task *model.Task) *model.LogOther {
 			other.SetPublic("model_ratio", bc.ModelRatio)
 		}
 		other.SetPublic("group_ratio", bc.GroupRatio)
+		if bc.UserDiscount > 0 && bc.UserDiscount != 1 {
+			other.SetPublic("user_discount", bc.UserDiscount) // Twinlo: included in group_ratio
+		}
 		if priceData := taskBillingContextPriceData(bc); priceData != nil {
 			for k, v := range priceData.OtherRatios() {
 				if !other.SetPublic(k, v) {
