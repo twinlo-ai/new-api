@@ -83,6 +83,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
+  adjustUserQuota,
   createUser,
   updateUser,
   getUser,
@@ -90,6 +91,7 @@ import {
   getPermissionCatalog,
 } from '../api'
 import { BINDING_FIELDS, ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
+import { TwinloModelDiscounts } from './twinlo-model-discounts'
 import {
   userFormSchema,
   type UserFormValues,
@@ -97,6 +99,7 @@ import {
   transformFormDataToPayload,
   transformUserToFormDefaults,
 } from '../lib'
+import { DISCOUNT_TEXT, discountLabel, isZh } from '../lib/twinlo-discount'
 import type { User } from '../types'
 import { UserQuotaDialog } from './user-quota-dialog'
 import { useUsers } from './users-provider'
@@ -112,7 +115,8 @@ export function UsersMutateDrawer({
   onOpenChange,
   currentRow,
 }: UsersMutateDrawerProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const discountText = DISCOUNT_TEXT[isZh(i18n.language) ? 'zh' : 'en'] // Twinlo
   const isUpdate = !!currentRow
   const { triggerRefresh, requestVerification } = useUsers()
   const currentUser = useAuthStore((s) => s.auth.user)
@@ -238,6 +242,22 @@ export function UsersMutateDrawer({
             proofToken
           )
         : await createUser(payload, proofToken)
+
+      // Twinlo: a new account's starting quota, set like any quota change so
+      // it is audited the same way.
+      const newUserId = (result.data as { id?: number } | undefined)?.id
+      const startingQuota = parseQuotaFromDollars(data.quota_dollars || 0)
+      if (!isUpdate && result.success && newUserId && startingQuota > 0) {
+        const adjusted = await adjustUserQuota({
+          id: newUserId,
+          action: 'add_quota',
+          mode: 'override',
+          value: startingQuota,
+        })
+        if (!adjusted.success) {
+          handleServerError(adjusted, t(ERROR_MESSAGES.CREATE_FAILED))
+        }
+      }
 
       if (result.success) {
         toast.success(
@@ -424,8 +444,8 @@ export function UsersMutateDrawer({
                 />
               </SideDrawerSection>
 
-              {/* Group & Quota Settings (Update only) */}
-              {isUpdate && (
+              {/* Group & Quota Settings (Twinlo: also when creating) */}
+              {(
                 <SideDrawerSection>
                   <h3 className='text-sm font-medium'>{t('Group & Quota')}</h3>
 
@@ -458,31 +478,51 @@ export function UsersMutateDrawer({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
-                          {t('Remaining Quota ({{currency}})', {
-                            currency: currencyLabel,
-                          })}
+                          {isUpdate
+                            ? t('Remaining Quota ({{currency}})', {
+                                currency: currencyLabel,
+                              })
+                            : `${discountText.startingQuota} (${currencyLabel})`}
                         </FormLabel>
-                        <div className='flex gap-2'>
+                        {isUpdate ? (
+                          <div className='flex gap-2'>
+                            <FormControl>
+                              <Input
+                                value={
+                                  tokensOnly
+                                    ? String(field.value || 0)
+                                    : (field.value || 0).toFixed(6)
+                                }
+                                readOnly
+                                className='flex-1'
+                              />
+                            </FormControl>
+                            <Button
+                              type='button'
+                              variant='outline'
+                              onClick={() => setQuotaDialogOpen(true)}
+                            >
+                              <Pencil className='mr-1 h-4 w-4' />
+                              {t('Adjust Quota')}
+                            </Button>
+                          </div>
+                        ) : (
                           <FormControl>
                             <Input
-                              value={
-                                tokensOnly
-                                  ? String(field.value || 0)
-                                  : (field.value || 0).toFixed(6)
+                              type='number'
+                              min={0}
+                              step={tokensOnly ? 1 : 0.01}
+                              value={field.value ?? 0}
+                              onChange={(event) =>
+                                field.onChange(
+                                  event.target.value === ''
+                                    ? 0
+                                    : Number(event.target.value)
+                                )
                               }
-                              readOnly
-                              className='flex-1'
                             />
                           </FormControl>
-                          <Button
-                            type='button'
-                            variant='outline'
-                            onClick={() => setQuotaDialogOpen(true)}
-                          >
-                            <Pencil className='mr-1 h-4 w-4' />
-                            {t('Adjust Quota')}
-                          </Button>
-                        </div>
+                        )}
                         <FormDescription>
                           {formatQuota(parseQuotaFromDollars(field.value || 0))}
                         </FormDescription>
@@ -490,6 +530,41 @@ export function UsersMutateDrawer({
                       </FormItem>
                     )}
                   />
+
+                  {/* Twinlo: account discount */}
+                  <FormField
+                    control={form.control}
+                    name='discount'
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{discountText.label}</FormLabel>
+                        <FormControl>
+                          <Input
+                            type='number'
+                            step='0.01'
+                            min={0.01}
+                            max={10}
+                            value={field.value ?? 1}
+                            onChange={(event) =>
+                              field.onChange(
+                                event.target.value === ''
+                                  ? undefined
+                                  : Number(event.target.value)
+                              )
+                            }
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          {discountLabel(field.value, i18n.language)} ·{' '}
+                          {discountText.hint}
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Twinlo: per-model discounts */}
+                  <TwinloModelDiscounts control={form.control} />
 
                   <FormField
                     control={form.control}

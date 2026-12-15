@@ -65,6 +65,7 @@ import {
   pricingDisplayFallbackKey,
 } from '../lib/task-price-display'
 import type { BillingUsageSchema, BillingUsageUnit } from '../types'
+import { fallbackTierLabel } from '../lib/twinlo-tier-label'
 
 type DynamicPricingBreakdownProps = {
   modelName?: string
@@ -183,7 +184,8 @@ function formatBreakdownConditionSummary(
   t: (key: string) => string,
   schema: BillingUsageSchema | undefined,
   language: string,
-  tierCount: number
+  tierCount: number,
+  allTiers?: BreakdownTier[]
 ): string {
   if (!isTaskBreakdownTier(tier)) {
     if (tier.conditionText) {
@@ -196,6 +198,10 @@ function formatBreakdownConditionSummary(
   }
   return (
     taskTierConditions(tier, schema, language, t) ||
+    // Twinlo: name the catch-all tier by what it covers.
+    (allTiers
+      ? fallbackTierLabel(allTiers.filter(isTaskBreakdownTier), schema, language)
+      : '') ||
     t(tierCount > 1 ? 'Other cases' : 'All requests')
   )
 }
@@ -505,7 +511,8 @@ export function DynamicPricingBreakdown({
                 t,
                 usageSchema,
                 i18n.language,
-                tiers.length
+                tiers.length,
+                tiers
               )
               const isMatched = isBreakdownTierMatched(
                 tier,
@@ -566,7 +573,7 @@ export function DynamicPricingBreakdown({
                           <div
                             className={cn(
                               'break-words font-mono',
-                              compact ? 'text-xs' : 'text-sm font-semibold'
+                              compact ? 'text-xs' : 'text-base font-semibold'
                             )}
                           >
                             {value > 0 ||
@@ -635,7 +642,8 @@ export function DynamicPricingBreakdown({
                     t,
                     usageSchema,
                     i18n.language,
-                    tiers.length
+                    tiers.length,
+                    tiers
                   )
                   const isMatched = isBreakdownTierMatched(
                     tier,
@@ -692,7 +700,7 @@ export function DynamicPricingBreakdown({
                       field.unit === 'request' ||
                       field.unit === 'image') &&
                       Number.isFinite(value)) ? (
-                    <span className={cn(!compact && 'font-semibold')}>
+                    <span className={cn(!compact && '!text-base !font-semibold')}>
                       {formatBreakdownPrice(
                         value,
                         field,

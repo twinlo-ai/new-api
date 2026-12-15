@@ -59,6 +59,16 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 		groupRatioInfo.GroupRatio = ratio_setting.GetGroupRatio(relayInfo.UsingGroup)
 	}
 
+	// Twinlo: the account's own discount (or its discount for this model)
+	// scales the price it pays. Task settlement reuses this ratio from the
+	// submit snapshot.
+	if discount := model.GetUserModelDiscount(relayInfo.UserId, relayInfo.OriginModelName); discount != 1 {
+		groupRatioInfo.GroupRatio *= discount
+		if groupRatioInfo.HasSpecialRatio {
+			groupRatioInfo.GroupSpecialRatio *= discount
+		}
+	}
+
 	return groupRatioInfo
 }
 

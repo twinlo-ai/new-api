@@ -1,0 +1,101 @@
+package controller
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/QuantumNous/new-api/pkg/billingexpr"
+	"github.com/QuantumNous/new-api/pkg/jsplugin"
+	"github.com/QuantumNous/new-api/setting/billing_setting"
+	"github.com/QuantumNous/new-api/setting/twinlo_setting"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// upstream bills in yuan; 7.2 yuan per dollar, no markup.
+var testTwinloUpstreamFactor = twinloUpstreamPriceFactor{usdPerNominal: 1 / 7.2, theirQPU: 1_000_000}
+
+func TestConvertTwinloUpstreamSeedanceExpr(t *testing.T) {
+	upstream := `param("_billing.resolution") == "1080p" && param("_billing.has_video_input") == true ? tier("1080p_video", p * 46 + c * 46) : param("_billing.resolution") == "1080p" ? tier("1080p", p * 77 + c * 77) : param("_billing.has_video_input") == true ? tier("480p_720p_video", p * 42 + c * 42) : tier("480p_720p", p * 70 + c * 70)`
+	got, err := convertTwinloUpstreamExpr(upstream, true, testTwinloUpstreamFactor)
+	require.NoError(t, err)
+	assert.Equal(t,
+		`u("resolution") == "1080p" && u("video_input") == "video" ? tier("1080p_video", u("tokens") * 6.388889 / 1000000) : u("resolution") == "1080p" ? tier("1080p", u("tokens") * 10.694444 / 1000000) : u("video_input") == "video" ? tier("480p_720p_video", u("tokens") * 5.833333 / 1000000) : tier("480p_720p", u("tokens") * 9.722222 / 1000000)`,
+		got)
+	_, err = billingexpr.CompileFromCache(got)
+	require.NoError(t, err)
+	schema := map[string]jsplugin.UsageFieldSchema{"tokens": {}, "resolution": {}, "video_input": {}}
+	assert.True(t, billing_setting.TaskExprCompatible(got, schema))
+}
+
+func TestConvertTwinloUpstreamChatExprKeepsTimeMultipliers(t *testing.T) {
+	upstream := `(tier("off_peak", p * 1 + c * 4 + cr * 0.02)) * (hour("Asia/Shanghai") >= 9 && hour("Asia/Shanghai") < 12 ? 2 : 1)`
+	got, err := convertTwinloUpstreamExpr(upstream, false, testTwinloUpstreamFactor)
+	require.NoError(t, err)
+	assert.Equal(t, `(tier("off_peak", p * 0.138889 + c * 0.555556 + cr * 0.002778)) * (hour("Asia/Shanghai") >= 9 && hour("Asia/Shanghai") < 12 ? 2 : 1)`, got)
+	_, err = billingexpr.CompileFromCache(got)
+	require.NoError(t, err)
+}
+
+func TestConvertTwinloUpstreamRatioPrice(t *testing.T) {
+	ours, err := convertTwinloUpstreamPrice(twinloUpstreamPricingEntry{ModelName: "qwen-3.8-max", ModelRatio: 12, CompletionRatio: 3}, false, testTwinloUpstreamFactor)
+	require.NoError(t, err)
+	assert.Equal(t, billing_setting.BillingModeRatio, ours.mode)
+	// 12 yuan per 1M input tokens = $1.666667, our ratio 1 = $2 per 1M
+	assert.InDelta(t, 0.833333333, ours.ratio, 1e-6)
+	assert.Equal(t, 3.0, ours.completionRatio)
+}
+
+func TestConvertTwinloUpstreamRejectsUnknownVideoTier(t *testing.T) {
+	_, err := convertTwinloUpstreamExpr(`tier("x", p * 1 + c * 2 + cr * 3)`, true, testTwinloUpstreamFactor)
+	require.Error(t, err)
+	assert.True(t, strings.Contains(err.Error(), "unsupported video tier"))
+}
+
+func TestApplyTwinloUpstreamPriceReportsChanges(t *testing.T) {
+	ratio, completion, price := map[string]float64{}, map[string]float64{}, map[string]float64{}
+	mode, expr := map[string]string{}, map[string]string{}
+	ours := twinloUpstreamOurPrice{mode: billing_setting.BillingModeTieredExpr, expr: `tier("base", u("tokens") * 1 / 1000000)`}
+	assert.True(t, applyTwinloUpstreamPrice("m", ours, ratio, completion, price, mode, expr))
+	assert.False(t, applyTwinloUpstreamPrice("m", ours, ratio, completion, price, mode, expr), "same price twice is no change")
+	assert.Equal(t, billing_setting.BillingModeTieredExpr, mode["m"])
+}
+
+func TestTwinloUpstreamPriceLinesSeedance(t *testing.T) {
+	entry := twinloUpstreamPricingEntry{
+		BillingMode: "tiered_expr",
+		BillingExpr: `param("_billing.resolution") == "1080p" && param("_billing.has_video_input") == true ? tier("1080p_video", p * 31 + c * 31) : param("_billing.resolution") == "1080p" ? tier("1080p", p * 51 + c * 51) : param("_billing.has_video_input") == true ? tier("480p_720p_video", p * 28 + c * 28) : tier("480p_720p", p * 46 + c * 46)`,
+	}
+	lines, peaks := twinloUpstreamPriceLines(entry, true, testTwinloUpstreamFactor.withMultiplier(1.5))
+	require.Empty(t, peaks)
+	require.Equal(t, []twinloUpstreamPriceLine{
+		{Row: "1080p", Column: "video_tokens", Upstream: 31, Ours: 6.458333},
+		{Row: "1080p", Column: "tokens", Upstream: 51, Ours: 10.625},
+		{Row: "480p_720p", Column: "video_tokens", Upstream: 28, Ours: 5.833333},
+		{Row: "480p_720p", Column: "tokens", Upstream: 46, Ours: 9.583333},
+	}, lines)
+}
+
+func TestTwinloUpstreamPriceLinesChatPeakHours(t *testing.T) {
+	entry := twinloUpstreamPricingEntry{
+		BillingMode: "tiered_expr",
+		BillingExpr: `(tier("off_peak", p * 1 + c * 4 + cr * 0.02)) * (weekday("Asia/Shanghai") >= 1 && weekday("Asia/Shanghai") < 6 && hour("Asia/Shanghai") >= 9 && hour("Asia/Shanghai") < 12 ? 2 : 1)`,
+	}
+	lines, peaks := twinloUpstreamPriceLines(entry, false, testTwinloUpstreamFactor)
+	require.Equal(t, []twinloUpstreamPriceLine{
+		{Column: "input", Upstream: 1, Ours: 0.138889},
+		{Column: "output", Upstream: 4, Ours: 0.555556},
+		{Column: "cache_read", Upstream: 0.02, Ours: 0.002778},
+	}, lines)
+	require.Equal(t, []twinloUpstreamPeakHours{{TimeZone: "Asia/Shanghai", WeekdayFrom: 1, WeekdayTo: 6, HourFrom: 9, HourTo: 12, Factor: 2}}, peaks)
+}
+
+func TestTwinloUpstreamModelMultiplierWins(t *testing.T) {
+	cfg := &twinlo_setting.TwinloUpstreamSetting{PriceMultiplier: 1.2, ModelMultiplier: map[string]float64{"a": 1.5}}
+	value, own := twinloUpstreamMultiplier(cfg, "a")
+	require.Equal(t, 1.5, value)
+	require.True(t, own)
+	value, own = twinloUpstreamMultiplier(cfg, "b")
+	require.Equal(t, 1.2, value)
+	require.False(t, own)
+}

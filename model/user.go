@@ -98,6 +98,8 @@ type User struct {
 	UsedQuota            int                        `json:"used_quota" gorm:"type:int;default:0;column:used_quota"` // used quota
 	RequestCount         int                        `json:"request_count" gorm:"type:int;default:0;"`               // request number
 	Group                string                     `json:"group" gorm:"type:varchar(64);default:'default'"`
+	Discount             float64                    `json:"discount" gorm:"default:1"`                                  // Twinlo: per-account price multiplier, see twinlo_user_discount.go
+	ModelDiscounts       map[string]float64         `json:"model_discounts,omitempty" gorm:"serializer:json;type:text"` // Twinlo: per-model discounts that replace Discount for those models
 	AffCode              string                     `json:"aff_code" gorm:"type:varchar(32);column:aff_code;uniqueIndex"`
 	AffCount             int                        `json:"aff_count" gorm:"type:int;default:0;column:aff_count"`
 	AffQuota             int                        `json:"aff_quota" gorm:"type:int;default:0;column:aff_quota"`           // 邀请剩余额度

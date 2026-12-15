@@ -27,11 +27,11 @@ func logFilterFromQuery(c *gin.Context, admin bool) model.LogFilter {
 		TokenName:         c.Query("token_name"),
 		Group:             c.Query("group"),
 		RequestId:         c.Query("request_id"),
-		UpstreamRequestId: c.Query("upstream_request_id"),
 	}
 	if admin {
 		filter.Username = c.Query("username")
 		filter.Channel, _ = strconv.Atoi(c.Query("channel"))
+		filter.UpstreamRequestId = c.Query("upstream_request_id")
 	}
 	return filter
 }

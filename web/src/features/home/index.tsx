@@ -26,8 +26,8 @@ import { useTheme } from '@/context/theme-provider'
 import { isLikelyHtml } from '@/lib/content-format'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { CTA, Features, Hero, HowItWorks, Stats } from './components'
 import { useHomePageContent } from './hooks'
+import { TwinloHome, parseTwinloHomeConfig } from './twinlo'
 
 export function Home() {
   const { i18n, t } = useTranslation()
@@ -64,6 +64,17 @@ export function Home() {
         <main className='flex min-h-screen items-center justify-center'>
           <div className='text-muted-foreground'>{t('Loading...')}</div>
         </main>
+      </PublicLayout>
+    )
+  }
+
+  // Twinlo: Home Page Content may hold our home page config as JSON.
+  const twinloConfig = content ? parseTwinloHomeConfig(content) : null
+  if (twinloConfig) {
+    return (
+      <PublicLayout showMainContainer={false}>
+        <TwinloHome isAuthenticated={isAuthenticated} config={twinloConfig} />
+        <Footer />
       </PublicLayout>
     )
   }
@@ -122,11 +133,8 @@ export function Home() {
 
   return (
     <PublicLayout showMainContainer={false}>
-      <Hero isAuthenticated={isAuthenticated} />
-      <Stats />
-      <Features />
-      <HowItWorks />
-      <CTA isAuthenticated={isAuthenticated} />
+      {/* Twinlo: our own landing page replaces the default sections. */}
+      <TwinloHome isAuthenticated={isAuthenticated} />
       <Footer />
     </PublicLayout>
   )

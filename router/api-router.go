@@ -36,6 +36,8 @@ func SetApiRouter(router *gin.Engine) {
 		//apiRouter.GET("/midjourney", controller.GetMidjourney)
 		apiRouter.GET("/home_page_content", controller.GetHomePageContent)
 		apiRouter.GET("/pricing", middleware.DisableCache(), middleware.HeaderNavModuleAuth("pricing"), controller.GetPricing)
+		// Twinlo: listed models for the public home page, without prices.
+		apiRouter.GET("/twinlo/home_models", middleware.DisableCache(), controller.GetTwinloHomeModels)
 		perfMetricsRoute := apiRouter.Group("/perf-metrics")
 		perfMetricsRoute.Use(middleware.DisableCache(), middleware.HeaderNavModulePublicOrUserAuth("pricing"))
 		{
@@ -209,6 +211,15 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.GET("/subscription/epay/notify", controller.SubscriptionEpayNotify)
 		apiRouter.GET("/subscription/epay/return", controller.SubscriptionEpayReturn)
 		apiRouter.POST("/subscription/epay/return", anonymousRequestBodyLimit, controller.SubscriptionEpayReturn)
+		// Twinlo: upstream model and price sync
+		twinloUpstreamRoute := apiRouter.Group("/twinlo/upstream")
+		twinloUpstreamRoute.Use(middleware.RootAuth())
+		{
+			twinloUpstreamRoute.GET("", controller.GetTwinloUpstreamSync)
+			twinloUpstreamRoute.POST("/sync", controller.RunTwinloUpstreamSync)
+			twinloUpstreamRoute.POST("/model_status", controller.SetTwinloUpstreamModelStatus)
+			twinloUpstreamRoute.POST("/model_multiplier", controller.SetTwinloUpstreamModelMultiplier)
+		}
 		optionRoute := apiRouter.Group("/option")
 		optionRoute.Use(middleware.RootAuth())
 		{

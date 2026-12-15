@@ -55,6 +55,15 @@ func GetPricing(c *gin.Context) {
 			}
 		}
 	}
+	// Twinlo: a signed-in account sees prices with its own discount.
+	userDiscount := model.GetUserDiscount(c.GetInt("id"))
+	if userDiscount != 1 {
+		for group := range groupRatio {
+			groupRatio[group] *= userDiscount
+		}
+	}
+	// Twinlo: models with their own discount for this account.
+	applyTwinloModelDiscounts(pricing, userDiscount, model.GetUserModelDiscounts(c.GetInt("id")))
 
 	c.JSON(200, gin.H{
 		"success":            true,
@@ -66,6 +75,7 @@ func GetPricing(c *gin.Context) {
 		"auto_groups":        service.GetUserAutoGroup(userGroup),
 		"model_order":        service.BuildModelSquareOrder(pricing),
 		"pricing_version":    "a42d372ccf0b5dd13ecf71203521f9d2",
+		"user_discount":      userDiscount,
 	})
 }
 

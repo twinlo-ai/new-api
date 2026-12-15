@@ -19,6 +19,8 @@ import (
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
+	"github.com/QuantumNous/new-api/setting/twinlo_setting"
 
 	"github.com/QuantumNous/new-api/constant"
 
@@ -148,6 +150,9 @@ func recordLoginAudit(user *model.User, c *gin.Context) {
 // pending legacy GitHub binding rewrite travels inside the challenge and is
 // written only when the verification completes.
 func setupLogin(user *model.User, migration *service.LegacyGitHubMigration, c *gin.Context) {
+	if !twinloAdminLoginAllowed(user, c) {
+		return
+	}
 	challenge, err := service.StartLoginVerification(user, loginMethodFromContext(c), migration)
 	if err != nil {
 		writeSecurityOperationError(c, err)
@@ -169,6 +174,9 @@ func setupLoginAtAuthVersion(user *model.User, expectedAuthVersion int64, c *gin
 	currentUser, err := model.GetSelfUserById(user.Id)
 	if err != nil {
 		common.ApiError(c, err)
+		return
+	}
+	if !twinloAdminLoginAllowed(currentUser, c) {
 		return
 	}
 	var bundle *service.AuthBundle
@@ -697,6 +705,26 @@ func UpdateUser(c *gin.Context) {
 		auditParams["admin_permissions_updated"] = updatedUser.AdminPermissions != nil
 	}
 	authzTouched := false
+	// Twinlo: admins set the account discount here; 0 or absent keeps it.
+	// Read it now: EditWithTx reloads updatedUser from the database.
+	requestedDiscount := updatedUser.Discount
+	discountChanged := requestedDiscount > 0 && requestedDiscount != model.NormalizeUserDiscount(originUser.Discount)
+	if discountChanged {
+		if err := model.ValidateUserDiscount(requestedDiscount); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		auditParams["discount"] = requestedDiscount
+	}
+	// Twinlo: per-model discounts; absent keeps them, {} clears them.
+	requestedModelDiscounts := updatedUser.ModelDiscounts
+	if requestedModelDiscounts != nil {
+		if err := model.ValidateUserModelDiscounts(requestedModelDiscounts); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		auditParams["model_discounts"] = requestedModelDiscounts
+	}
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
 		if err := updatedUser.EditWithTx(tx, updatePassword); err != nil {
 			return err
@@ -724,6 +752,18 @@ func UpdateUser(c *gin.Context) {
 	if err := model.PublishUserAuthCache(updatedUser.Id); err != nil {
 		common.ApiError(c, err)
 		return
+	}
+	if discountChanged {
+		if err := model.SetUserDiscount(updatedUser.Id, requestedDiscount); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
+	if requestedModelDiscounts != nil {
+		if err := model.SetUserModelDiscounts(updatedUser.Id, requestedModelDiscounts); err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	}
 	recordManageAuditFor(c, updatedUser.Id, "user.update", auditParams)
 	c.JSON(http.StatusOK, gin.H{
@@ -1037,6 +1077,33 @@ func CreateUser(c *gin.Context) {
 		DisplayName: user.DisplayName,
 		Role:        user.Role, // 保持管理员设置的角色
 	}
+	// Twinlo: an account's group, remark and discount can be set when it is
+	// created; its starting quota is set through /api/user/manage afterwards.
+	if group := strings.TrimSpace(user.Group); group != "" {
+		if !ratio_setting.ContainsGroupRatio(group) {
+			common.ApiErrorT(c, "Invalid parameters")
+			return
+		}
+		cleanUser.Group = group
+		auditParams["group"] = group
+	}
+	cleanUser.Remark = user.Remark
+	if user.Discount > 0 {
+		if err := model.ValidateUserDiscount(user.Discount); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		cleanUser.Discount = user.Discount
+		auditParams["discount"] = user.Discount
+	}
+	if len(user.ModelDiscounts) > 0 {
+		if err := model.ValidateUserModelDiscounts(user.ModelDiscounts); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		cleanUser.ModelDiscounts = user.ModelDiscounts
+		auditParams["model_discounts"] = user.ModelDiscounts
+	}
 	authzTouched := false
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
 		if err := cleanUser.InsertWithTx(tx, 0); err != nil {
@@ -1057,12 +1124,14 @@ func CreateUser(c *gin.Context) {
 		}
 	}
 	cleanUser.FinishInsert(0)
+	model.ForgetUserDiscounts(cleanUser.Id) // Twinlo: never serve a stale cached discount
 
 	auditParams["username"] = cleanUser.Username
 	recordManageAuditFor(c, cleanUser.Id, "user.create", auditParams)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
+		"data":    gin.H{"id": cleanUser.Id},
 	})
 	return
 }
@@ -1472,4 +1541,17 @@ func UpdateUserSetting(c *gin.Context) {
 	}
 
 	common.ApiSuccessT(c, "Settings updated", nil)
+}
+
+// twinloAdminLoginAllowed refuses an administrator's sign-in from outside the
+// admin IP allowlist, before any second factor is asked for.
+func twinloAdminLoginAllowed(user *model.User, c *gin.Context) bool {
+	if user == nil || user.Role < common.RoleAdminUser || twinlo_setting.AdminIPAllowed(c.ClientIP()) {
+		return true
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": false,
+		"message": "管理员账号只能从管理员 IP 白名单里的地址登录 / Administrators may only sign in from the admin IP allowlist",
+	})
+	return false
 }

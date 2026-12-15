@@ -115,6 +115,10 @@ func assignDisplayLogIds(logs []*Log, startIdx int) {
 func formatUserLogs(logs []*Log, startIdx int) {
 	for i := range logs {
 		logs[i].ChannelName = ""
+		// The upstream request ID is issued by the upstream provider and often
+		// names it (for example another gateway's instance prefix). Like the
+		// channel, it is operational data for admins only.
+		logs[i].UpstreamRequestId = ""
 		logs[i].Other = formatLogOtherJSON(logs[i].Other, logOtherVisibilityUser)
 	}
 	assignDisplayLogIds(logs, startIdx)
@@ -350,6 +354,10 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 	upstreamRequestId := c.GetString(common.UpstreamRequestIdKey)
 	createdAt := common.GetTimestamp()
 	other := params.Other
+	// Twinlo: the account discount the price already includes.
+	if discount := GetUserModelDiscount(userId, params.ModelName); discount != 1 && other != nil {
+		other.SetPublic("user_discount", discount)
+	}
 	content := other.setContent(params.Content)
 	otherStr := other.JSONString()
 	// 判断是否需要记录 IP

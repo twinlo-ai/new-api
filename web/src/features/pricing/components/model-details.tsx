@@ -106,6 +106,7 @@ import type {
   TokenUnit,
 } from '../types'
 import { DynamicPricingBreakdown } from './dynamic-pricing-breakdown'
+import { fallbackTierLabel } from '../lib/twinlo-tier-label'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { ModelDetailsApi } from './model-details-api'
 import { ModelDetailsPerformance } from './model-details-performance'
@@ -1269,6 +1270,15 @@ function ProviderGroupPricingSection(
                                     i18n.language,
                                     t
                                   ) ||
+                                  // Twinlo: name the catch-all tier.
+                                  fallbackTierLabel(
+                                    dynamicTiers.filter(
+                                      (item): item is ParsedTaskTier =>
+                                        'unitPrices' in item
+                                    ),
+                                    props.model.billing_usage_schema,
+                                    i18n.language
+                                  ) ||
                                   t(
                                     dynamicTiers.length > 1
                                       ? 'Other cases'
@@ -1313,7 +1323,8 @@ function ProviderGroupPricingSection(
                           fieldLabel
                         ),
                         className: `${thClass} text-right`,
-                        cellClassName: 'py-2.5 text-right font-mono',
+                        cellClassName:
+                          'py-2.5 text-right font-mono [&_*]:!text-base [&_*]:!font-semibold',
                         cell: (tier: (typeof dynamicTiers)[number]) =>
                           formattedPricesByTier
                             .get(tier)
@@ -1345,7 +1356,8 @@ function ProviderGroupPricingSection(
                           id: 'price',
                           header: t('Example price'),
                           className: `${thClass} text-right`,
-                          cellClassName: 'py-2.5 text-right font-mono',
+                          cellClassName:
+                          'py-2.5 text-right font-mono [&_*]:!text-base [&_*]:!font-semibold',
                           cell: (row) =>
                             `≈ ${formatTaskUsageUnitPrice(row.total, {
                               tokenUnit: props.tokenUnit,
@@ -1441,21 +1453,24 @@ function ProviderGroupPricingSection(
                   id: 'input',
                   header: t('Input'),
                   className: `${thClass} text-right`,
-                  cellClassName: 'py-2.5 text-right font-mono',
+                  cellClassName:
+                          'py-2.5 text-right font-mono [&_*]:!text-base [&_*]:!font-semibold',
                   cell: (group: string) => renderGroupPrice(group, 'input'),
                 },
                 {
                   id: 'output',
                   header: t('Output'),
                   className: `${thClass} text-right`,
-                  cellClassName: 'py-2.5 text-right font-mono',
+                  cellClassName:
+                          'py-2.5 text-right font-mono [&_*]:!text-base [&_*]:!font-semibold',
                   cell: (group: string) => renderGroupPrice(group, 'output'),
                 },
                 ...extraPriceTypes.map((ep) => ({
                   id: ep.type,
                   header: ep.label,
                   className: `${thClass} text-right`,
-                  cellClassName: 'py-2.5 text-right font-mono',
+                  cellClassName:
+                          'py-2.5 text-right font-mono [&_*]:!text-base [&_*]:!font-semibold',
                   cell: (group: string) => renderGroupPrice(group, ep.type),
                 })),
               ]
@@ -1464,7 +1479,8 @@ function ProviderGroupPricingSection(
                   id: 'price',
                   header: t('Price'),
                   className: `${thClass} text-right`,
-                  cellClassName: 'py-2.5 text-right font-mono',
+                  cellClassName:
+                          'py-2.5 text-right font-mono [&_*]:!text-base [&_*]:!font-semibold',
                   cell: renderFixedGroupPrice,
                 },
               ]),

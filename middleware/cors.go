@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"github.com/QuantumNous/new-api/common"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
@@ -17,7 +16,7 @@ func CORS() gin.HandlerFunc {
 
 func Version() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		c.Header("X-New-Api-Version", common.Version)
+		// Twinlo: no version header, it would tell callers what we run.
 		c.Next()
 	}
 }

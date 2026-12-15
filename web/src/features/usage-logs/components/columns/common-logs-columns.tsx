@@ -79,11 +79,17 @@ import { ModelBadge } from '../model-badge'
 import { RequestPluginLogMarker } from '../request-plugin-record'
 import { TimingMetricsCell, StreamTpsCell } from '../timing-metrics-cell'
 import { useUsageLogsContext } from '../usage-logs-provider'
+import {
+  taskSettlementSegments,
+  userDiscountSegment,
+} from './twinlo-task-settlement'
 
 interface DetailSegment {
   text: string
   muted?: boolean
   danger?: boolean
+  // Twinlo: task settlement lines are listed instead of folded into "+N".
+  stack?: boolean
 }
 
 function formatRatioCompact(ratio: number | undefined): string {
@@ -119,7 +125,17 @@ function buildDetailSegments(
   language: string,
   usageSchema?: BillingUsageSchema
 ): DetailSegment[] {
-  const segments = buildTypeDetailSegments(log, other, t, language, usageSchema)
+  // Twinlo: spell out task pre-charge and settlement amounts.
+  const settlement = taskSettlementSegments(log, other, language)
+  const segments = settlement?.settled
+    ? settlement.segments
+    : [
+        ...buildTypeDetailSegments(log, other, t, language, usageSchema),
+        ...(settlement?.segments ?? []),
+      ]
+  // Twinlo: the account discount always shows on its own line.
+  const discountSegment = userDiscountSegment(other, language, true)
+  if (discountSegment) segments.push(discountSegment)
   const adminSegments: DetailSegment[] = []
   // Quota saturation is a rare, admin-only anomaly marker; surface it first
   // and in danger styling so it stands out on the related billing log. The
@@ -855,7 +871,24 @@ export function useCommonLogsColumns(
           let detailPreview = (
             <span className='text-muted-foreground/40'>—</span>
           )
-          if (primary) {
+          if (primary && segments.some((segment) => segment.stack)) {
+            detailPreview = (
+              <span className='flex flex-col gap-0.5 leading-snug group-hover:underline'>
+                {segments.map((segment) => (
+                  <span
+                    key={segment.text}
+                    className={
+                      segment.muted
+                        ? 'text-muted-foreground'
+                        : 'text-foreground'
+                    }
+                  >
+                    {segment.text}
+                  </span>
+                ))}
+              </span>
+            )
+          } else if (primary) {
             detailPreview = (
               <span
                 className={cn(

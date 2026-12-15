@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   Activity,
+  BookOpen,
   Box,
   ClipboardList,
   CreditCard,
@@ -29,6 +30,7 @@ import {
   MessageSquare,
   PlugZap,
   Radio,
+  RefreshCw,
   ServerCog,
   Settings,
   ShieldCheck,
@@ -50,7 +52,8 @@ import { ROLE } from '@/lib/roles'
  * registered in `layout/lib/sidebar-view-registry.ts`.
  */
 export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isZhSidebar = i18n.language?.toLowerCase().startsWith('zh') // Twinlo
 
   return {
     navGroups: [
@@ -106,6 +109,13 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             configUrls: ['/usage-logs/drawing', '/usage-logs/task'],
             icon: ListTodo,
           },
+          {
+            // Twinlo: the API docs, a page of their own at /docs/
+            title: isZhSidebar ? '接口文档' : 'API Docs',
+            url: '/docs',
+            icon: BookOpen,
+            external: true,
+          },
         ],
       },
       {
@@ -144,7 +154,8 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             icon: Box,
           },
           {
-            title: t('Users'),
+            // Twinlo: the users page gained account discounts, so it is marked new.
+            title: `${t('Users')}${isZhSidebar ? '(新)' : ' (new)'}`,
             url: '/users',
             icon: Users,
           },
@@ -168,6 +179,13 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Plugins'),
             url: '/task-plugins',
             icon: PlugZap,
+            requiredRole: ROLE.SUPER_ADMIN,
+          },
+          {
+            // Twinlo: upstream model and price sync
+            title: isZhSidebar ? '上游同步(新)' : 'Upstream sync (new)',
+            url: '/twinlo-upstream',
+            icon: RefreshCw,
             requiredRole: ROLE.SUPER_ADMIN,
           },
           {

@@ -121,6 +121,7 @@ func PreWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usag
 	if ok {
 		actualGroupRatio = userGroupRatio
 	}
+	actualGroupRatio *= model.GetUserModelDiscount(relayInfo.UserId, relayInfo.OriginModelName) // Twinlo: account discount
 
 	quotaInfo := QuotaInfo{
 		InputDetails: TokenDetails{

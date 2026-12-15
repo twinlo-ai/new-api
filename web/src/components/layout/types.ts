@@ -41,6 +41,8 @@ type BaseNavItem = {
  */
 export type NavLink = BaseNavItem & {
   url: LinkProps['to'] | (string & {})
+  // Twinlo: a page outside the console (such as the API docs), opened in a new tab
+  external?: boolean
   items?: never
   type?: never
 }

@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { RateLimitSection } from '../request-limits/rate-limit-section'
 import { SSRFSection } from '../request-limits/ssrf-section'
 import { TokenLimitSection } from '../request-limits/token-limit-section'
+import { TwinloAdminIpSection } from './twinlo-admin-ip-section'
 import type { SecuritySettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
 
@@ -75,6 +76,13 @@ const SECURITY_SECTIONS = [
             settings['token_setting.max_user_tokens'],
         }}
       />
+    ),
+  },
+  {
+    id: 'admin-ip',
+    titleKey: '管理员 IP 白名单(新)',
+    build: (settings: SecuritySettings) => (
+      <TwinloAdminIpSection value={settings['twinlo_admin.ip_allowlist']} />
     ),
   },
 ] as const

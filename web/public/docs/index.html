@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<!-- Copyright (C) 2026 Twinlo. Licensed under the GNU AGPL v3 or later. -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twinlo API 文档 · Docs</title>
+<style>
+  :root { --fg:#16181d; --muted:#5b6170; --line:#e6e8ee; --bg:#fff; --soft:#f6f7fa; --accent:#2f6bff; --code:#0f1420; --warn:#a15c00; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; color:var(--fg); background:var(--bg); }
+  .wrap { display:grid; grid-template-columns:230px minmax(0,1fr); max-width:1180px; margin:0 auto; }
+  nav { position:sticky; top:0; height:100vh; overflow:auto; padding:28px 18px; border-right:1px solid var(--line); font-size:14px; }
+  nav a.brand { display:block; font-weight:700; font-size:17px; margin-bottom:2px; color:var(--fg); padding:0; }
+  nav .draft { font-size:12px; color:var(--muted); margin-bottom:18px; }
+  nav a { display:block; color:var(--muted); text-decoration:none; padding:4px 0; }
+  nav a.sub { padding-left:12px; font-size:13px; }
+  nav a:hover { color:var(--accent); }
+  main { padding:28px 44px 80px; min-width:0; }
+  .tools { position:fixed; top:16px; right:20px; display:flex; gap:8px; align-items:flex-start; z-index:5; }
+  .lang { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; background:#fff; }
+  .ai { position:relative; }
+  .ai > button { border:0; background:var(--fg); color:#fff; border-radius:999px; padding:6px 14px; font-size:13px; cursor:pointer; }
+  .ai .menu { display:none; position:absolute; right:0; top:36px; width:230px; background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.08); padding:4px; }
+  .ai.open .menu { display:block; }
+  .ai .menu a, .ai .menu button { display:block; width:100%; text-align:left; border:0; background:none; padding:8px 10px; border-radius:7px; font-size:13px; color:var(--fg); text-decoration:none; cursor:pointer; }
+  .ai .menu a:hover, .ai .menu button:hover { background:var(--soft); }
+  .ai .menu small { display:block; color:var(--muted); font-size:12px; }
+  pre { position:relative; }
+  pre .copy { position:absolute; top:8px; right:8px; border:1px solid #39404f; background:#1c2230; color:#c8cede; border-radius:6px; padding:2px 8px; font-size:12px; cursor:pointer; font-family:inherit; }
+  pre .copy:hover { color:#fff; }
+  .lang button { border:0; background:none; padding:6px 14px; font-size:13px; cursor:pointer; color:var(--muted); }
+  .lang button.on { background:var(--fg); color:#fff; }
+  h1 { font-size:30px; margin:8px 0 6px; }
+  h2 { font-size:22px; margin:44px 0 10px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:17px; margin:28px 0 8px; }
+  p.lead { color:var(--muted); margin-top:0; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; background:var(--soft); padding:1px 5px; border-radius:5px; }
+  pre { background:var(--code); color:#e6e9f2; padding:14px 16px; border-radius:10px; overflow:auto; font-size:13px; line-height:1.55; }
+  pre code { background:none; padding:0; color:inherit; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:8px 0 16px; }
+  th, td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--soft); font-weight:600; }
+  .note { background:#fff8e8; border:1px solid #f3dfb4; border-radius:10px; padding:10px 14px; font-size:14px; margin:12px 0; }
+  .tip { background:#eef4ff; border:1px solid #d6e3ff; border-radius:10px; padding:10px 14px; font-size:14px; margin:12px 0; }
+  .method { font-family:ui-monospace,Menlo,monospace; font-weight:700; font-size:13px; padding:2px 7px; border-radius:5px; margin-right:6px; }
+  .post { background:#e7f6ec; color:#1a7f3c; } .get { background:#e8f0ff; color:#2f6bff; }
+  [data-lang="en"] .zh, [data-lang="zh"] .en { display:none; }
+  @media (max-width:860px) { .wrap { grid-template-columns:1fr; } nav { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); } main { padding:20px; } }
+</style>
+</head>
+<body data-lang="zh">
+<div class="tools">
+  <div class="ai" id="ai">
+    <button type="button" onclick="toggleAI(event)"><span class="zh">复制给 AI ▾</span><span class="en">Copy for AI ▾</span></button>
+    <div class="menu">
+      <button type="button" onclick="copyForAI(this)"><span class="zh">复制完整文档（Markdown）<small>粘贴给任意 AI 助手</small></span><span class="en">Copy full docs (Markdown)<small>Paste into any AI assistant</small></span></button>
+      <a id="ai-chatgpt" target="_blank" rel="noopener noreferrer"><span class="zh">在 ChatGPT 中打开</span><span class="en">Open in ChatGPT</span></a>
+      <a id="ai-claude" target="_blank" rel="noopener noreferrer"><span class="zh">在 Claude 中打开</span><span class="en">Open in Claude</span></a>
+      <a id="ai-raw" target="_blank" rel="noopener"><span class="zh">查看 Markdown 原文<small>把这个地址发给能联网的 AI</small></span><span class="en">View Markdown<small>Give this address to an AI that can browse</small></span></a>
+    </div>
+  </div>
+  <div class="lang"><button id="b-zh" class="on" onclick="setLang('zh')">中文</button><button id="b-en" onclick="setLang('en')">English</button></div>
+</div>
+<div class="wrap">
+<nav>
+  <a class="brand" href="/">Twinlo API</a>
+  <div class="draft"><span class="zh">接口文档</span><span class="en">API documentation</span></div>
+  <a href="#start"><span class="zh">快速开始</span><span class="en">Quick start</span></a>
+  <a href="#models"><span class="zh">模型与价格</span><span class="en">Models and prices</span></a>
+  <a href="#chat"><span class="zh">文本对话</span><span class="en">Chat</span></a>
+  <a href="#video"><span class="zh">视频生成</span><span class="en">Video generation</span></a>
+  <a class="sub" href="#video-create"><span class="zh">提交任务</span><span class="en">Create a task</span></a>
+  <a class="sub" href="#video-query"><span class="zh">查询任务</span><span class="en">Query a task</span></a>
+  <a class="sub" href="#video-modes"><span class="zh">生成方式与示例</span><span class="en">Modes and examples</span></a>
+  <a class="sub" href="#video-media"><span class="zh">图片、视频、音频怎么传</span><span class="en">Passing images, video, audio</span></a>
+  <a class="sub" href="#video-models"><span class="zh">各模型能力</span><span class="en">Model limits</span></a>
+  <a class="sub" href="#video-billing"><span class="zh">计费方式</span><span class="en">Billing</span></a>
+  <a href="#errors"><span class="zh">错误码</span><span class="en">Errors</span></a>
+  <a href="#faq"><span class="zh">常见问题</span><span class="en">FAQ</span></a>
+</nav>
+<main>
+
+<!-- ============================== 中文 ============================== -->
+<div class="zh">
+<h1>Twinlo API 文档</h1>
+<p class="lead">一个 API 密钥接入文本和视频模型。文本模型兼容 OpenAI 接口；视频模型（Seedance）兼容火山方舟的视频生成接口。</p>
+
+<h2 id="start">快速开始</h2>
+<ol>
+  <li>登录控制台，在「API 密钥」里创建一个密钥（以 <code>sk-</code> 开头）。</li>
+  <li>接口地址（Base URL）就是本站地址：<code>$TWINLO_BASE_URL</code>，下文示例已经填好。</li>
+  <li>每个请求在请求头里带上密钥：<code>Authorization: Bearer sk-xxxx</code>。</li>
+</ol>
+<pre><code>export TWINLO_API_KEY="sk-xxxx"
+
+curl $TWINLO_BASE_URL/v1/models -H "Authorization: Bearer $TWINLO_API_KEY"</code></pre>
+<div class="note">密钥等同于账号余额，请勿放在前端页面或公开代码里。怀疑泄露时，在控制台删除并重新创建。</div>
+
+<h2 id="models">模型与价格</h2>
+<p>当前可用的模型和价格以控制台「模型广场」为准，也可以调用 <code>GET /v1/models</code> 获取模型列表。首批开放：</p>
+<table>
+  <tr><th>类型</th><th>模型</th><th>接口</th></tr>
+  <tr><td>视频</td><td><code>doubao-seedance-2-5-260628</code><br><code>doubao-seedance-2-0-260128</code><br><code>doubao-seedance-2-0-fast-260128</code></td><td>视频生成（下文第 4 节）</td></tr>
+  <tr><td>文本</td><td><code>deepseek-v4.1-flash-1017</code><br><code>qwen-3.8-max</code></td><td><code>/v1/chat/completions</code></td></tr>
+</table>
+<p>所有调用按实际用量从账号余额扣费，每次扣费都能在控制台「使用日志」里查到明细。</p>
+
+<h2 id="chat">文本对话</h2>
+<p><span class="method post">POST</span><code>/v1/chat/completions</code>，与 OpenAI Chat Completions 接口一致，支持流式输出（<code>"stream": true</code>）。</p>
+<pre><code>curl $TWINLO_BASE_URL/v1/chat/completions \
+  -H "Authorization: Bearer $TWINLO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "deepseek-v4.1-flash-1017",
+    "messages": [{"role": "user", "content": "用一句话介绍你自己"}]
+  }'</code></pre>
+<p>用 OpenAI 官方 SDK 时，只需把 <code>base_url</code> 换成我们的地址：</p>
+<pre><code>from openai import OpenAI
+
+client = OpenAI(base_url="$TWINLO_BASE_URL/v1", api_key="sk-xxxx")
+reply = client.chat.completions.create(
+    model="qwen-3.8-max",
+    messages=[{"role": "user", "content": "Hello"}],
+)
+print(reply.choices[0].message.content)</code></pre>
+<div class="tip">文本模型按输入、输出、缓存命中的 token 分别计价。部分模型在高峰时段价格翻倍（例如 <code>deepseek-v4.1-flash-1017</code>：北京时间周一至周五 9:00–12:00、14:00–18:00 为 2 倍），详见模型广场。</div>
+
+<h2 id="video">视频生成（Seedance）</h2>
+<p>视频生成是异步的：先提交任务拿到任务 ID，再轮询查询，直到任务完成后拿到视频链接。请求和返回格式与火山方舟的视频生成接口一致，已有方舟代码只需换接口地址和密钥。</p>
+
+<h3 id="video-create">提交任务</h3>
+<p><span class="method post">POST</span><code>/api/v3/contents/generations/tasks</code></p>
+<table>
+  <tr><th>参数</th><th>类型</th><th>说明</th></tr>
+  <tr><td><code>model</code></td><td>string</td><td>必填。模型名，见「各模型能力」。</td></tr>
+  <tr><td><code>content</code></td><td>array</td><td>必填。提示词和参考素材，见「生成方式与示例」。</td></tr>
+  <tr><td><code>resolution</code></td><td>string</td><td><code>480p</code> / <code>720p</code> / <code>1080p</code> / <code>4k</code>，以模型支持为准。</td></tr>
+  <tr><td><code>ratio</code></td><td>string</td><td>画面比例，如 <code>16:9</code>、<code>9:16</code>、<code>1:1</code>、<code>4:3</code>、<code>3:4</code>、<code>21:9</code>；传了首帧图片时可用 <code>adaptive</code>（跟随图片）。</td></tr>
+  <tr><td><code>duration</code></td><td>integer</td><td>视频时长（秒），范围见「各模型能力」。</td></tr>
+  <tr><td><code>generate_audio</code></td><td>boolean</td><td>是否同时生成声音，默认 <code>true</code>。</td></tr>
+  <tr><td><code>watermark</code></td><td>boolean</td><td>是否带水印，默认 <code>false</code>。</td></tr>
+  <tr><td><code>seed</code></td><td>integer</td><td>随机种子，相同参数和种子可得到相近结果。</td></tr>
+  <tr><td><code>return_last_frame</code></td><td>boolean</td><td>是否同时返回视频最后一帧图片，便于做多段视频衔接。</td></tr>
+</table>
+<pre><code>curl $TWINLO_BASE_URL/api/v3/contents/generations/tasks \
+  -H "Authorization: Bearer $TWINLO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "doubao-seedance-2-0-fast-260128",
+    "content": [{"type": "text", "text": "清晨的海边，一只白色的狗在沙滩上奔跑"}],
+    "resolution": "720p",
+    "ratio": "16:9",
+    "duration": 5
+  }'</code></pre>
+<p>返回：</p>
+<pre><code>{ "id": "task_ocJYi2GUUSBSNQWsOwMHzIQpNoRimkAz" }</code></pre>
+
+<h3 id="video-query">查询任务</h3>
+<p><span class="method get">GET</span><code>/api/v3/contents/generations/tasks/{id}</code></p>
+<pre><code>curl $TWINLO_BASE_URL/api/v3/contents/generations/tasks/task_ocJYi2GUUSBSNQWsOwMHzIQpNoRimkAz \
+  -H "Authorization: Bearer $TWINLO_API_KEY"</code></pre>
+<p>任务完成后的返回（节选）：</p>
+<pre><code>{
+  "id": "task_ocJYi2GUUSBSNQWsOwMHzIQpNoRimkAz",
+  "model": "doubao-seedance-2-0-fast-260128",
+  "status": "succeeded",
+  "content": { "video_url": "https://.../task_ocJYi2GU....mp4" },
+  "resolution": "480p",
+  "ratio": "16:9",
+  "duration": 4,
+  "framespersecond": 24,
+  "usage": { "completion_tokens": 40594, "total_tokens": 40594 },
+  "created_at": 1797241923,
+  "updated_at": 1797242152
+}</code></pre>
+<table>
+  <tr><th><code>status</code></th><th>含义</th></tr>
+  <tr><td><code>queued</code></td><td>排队中</td></tr>
+  <tr><td><code>running</code></td><td>生成中</td></tr>
+  <tr><td><code>succeeded</code></td><td>完成，视频链接在 <code>content.video_url</code>；要了尾帧时在 <code>content.last_frame_url</code></td></tr>
+  <tr><td><code>failed</code></td><td>失败，原因在 <code>error.message</code>；预扣的费用会全额退回</td></tr>
+</table>
+<div class="tip">建议每 10 秒查询一次。一般几十秒到几分钟完成，分辨率越高、时长越长越慢。</div>
+<div class="note">视频链接请在拿到后尽快下载保存（建议 24 小时内），不要把我们返回的链接直接当作长期存储地址。</div>
+
+<h3 id="video-modes">生成方式与示例</h3>
+<p><code>content</code> 是一个数组：一条文字提示词，加上可选的参考素材。参考素材用 <code>role</code> 说明用途，下面三种方式<b>不能混用</b>。</p>
+<table>
+  <tr><th>方式</th><th>content 里放什么</th></tr>
+  <tr><td>文生视频</td><td>只有文字</td></tr>
+  <tr><td>首帧生视频</td><td>文字 + 1 张图片，<code>role: "first_frame"</code></td></tr>
+  <tr><td>首尾帧生视频</td><td>文字 + 2 张图片，分别为 <code>first_frame</code> 和 <code>last_frame</code></td></tr>
+  <tr><td>多模态参考</td><td>文字 + 参考图（<code>reference_image</code>）、参考视频（<code>reference_video</code>）、参考音频（<code>reference_audio</code>）任意组合</td></tr>
+</table>
+<p><b>首帧生视频</b></p>
+<pre><code>"content": [
+  {"type": "text", "text": "镜头缓慢推进，人物转身微笑"},
+  {"type": "image_url", "image_url": {"url": "https://example.com/first.png"}, "role": "first_frame"}
+]</code></pre>
+<p><b>首尾帧生视频</b></p>
+<pre><code>"content": [
+  {"type": "text", "text": "从白天过渡到夜晚"},
+  {"type": "image_url", "image_url": {"url": "https://example.com/day.png"}, "role": "first_frame"},
+  {"type": "image_url", "image_url": {"url": "https://example.com/night.png"}, "role": "last_frame"}
+]</code></pre>
+<p><b>多模态参考</b>（参考图里的人物、参考视频的动作、参考音频的配乐）</p>
+<pre><code>"content": [
+  {"type": "text", "text": "图1中的人物按视频1的动作跳舞，配上音频1的音乐"},
+  {"type": "image_url", "image_url": {"url": "https://example.com/person.png"}, "role": "reference_image"},
+  {"type": "video_url", "video_url": {"url": "https://example.com/dance.mp4"}, "role": "reference_video"},
+  {"type": "audio_url", "audio_url": {"url": "https://example.com/music.mp3"}, "role": "reference_audio"}
+]</code></pre>
+
+<h3 id="video-media">图片、视频、音频怎么传</h3>
+<table>
+  <tr><th>素材</th><th>公网 URL</th><th>Base64</th><th>格式与限制</th></tr>
+  <tr><td>图片</td><td>支持</td><td>支持，写成 <code>data:image/png;base64,....</code>（格式名小写）</td><td>jpeg、png、webp、bmp、tiff、gif；单张不超过 30 MB；每边 300–6000 像素；宽高比 0.4–2.5</td></tr>
+  <tr><td>视频</td><td>支持</td><td><b>不支持</b>，只能传 URL</td><td>mp4、mov；单个不超过 200 MB；2.0 系列每段 2–15 秒、合计不超过 15 秒；2.5 每段 2–30 秒、合计不超过 30 秒</td></tr>
+  <tr><td>音频</td><td>支持</td><td>支持，写成 <code>data:audio/mp3;base64,....</code></td><td>wav、mp3；单个不超过 15 MB；时长限制同视频</td></tr>
+</table>
+<div class="note">
+  <b>使用 URL 时：</b>链接必须能被公网直接下载（不需要登录、不能是内网地址）；如果是带有效期的签名链接，有效期要覆盖任务排队和生成的时间。<br>
+  <b>使用 Base64 时：</b>整个请求体不能超过 64 MB，大文件请改用 URL。<br>
+  火山方舟的素材 ID（<code>asset://...</code>）在本平台不可用。
+</div>
+
+<h3 id="video-models">各模型能力</h3>
+<table>
+  <tr><th>模型</th><th>分辨率</th><th>时长</th><th>参考素材上限</th></tr>
+  <tr><td><code>doubao-seedance-2-5-260628</code></td><td>480p、720p、1080p</td><td>4–30 秒</td><td>图 30、视频 10、音频 10</td></tr>
+  <tr><td><code>doubao-seedance-2-0-260128</code></td><td>480p、720p、1080p、4k</td><td>4–15 秒</td><td>图 9、视频 3、音频 3</td></tr>
+  <tr><td><code>doubao-seedance-2-0-fast-260128</code></td><td>480p、720p</td><td>4–15 秒</td><td>图 9、视频 3、音频 3</td></tr>
+</table>
+
+<h3 id="video-billing">计费方式</h3>
+<p>视频按生成消耗的 token 计费，单价（每百万 token）见模型广场，不同分辨率、是否带参考视频单价不同。</p>
+<pre><code>token 数 ≈ (输出秒数 + 参考视频秒数) × 宽 × 高 × 24 ÷ 1024</code></pre>
+<p>例如 480p、16:9、4 秒、不带参考视频，约 4 万 token。提交时按估算先预扣，任务完成后按实际 token 多退少补；任务失败全额退回。每笔预扣和结算都能在「使用日志」里按任务 ID 查到。</p>
+
+<h2 id="errors">错误码</h2>
+<p>文本接口的错误格式与 OpenAI 一致；视频接口的错误格式为：</p>
+<pre><code>{ "error": { "code": "InvalidParameter", "message": "..." } }</code></pre>
+<table>
+  <tr><th>HTTP 状态码</th><th>含义</th><th>怎么处理</th></tr>
+  <tr><td>400</td><td>参数错误（如分辨率或时长超出模型范围、素材格式不对）</td><td>按 <code>message</code> 修改请求，不要重试</td></tr>
+  <tr><td>401</td><td>密钥无效或缺失</td><td>检查 <code>Authorization</code> 请求头</td></tr>
+  <tr><td>403</td><td>余额不足，或该密钥无权使用此模型</td><td>充值或联系我们开通</td></tr>
+  <tr><td>404</td><td>任务不存在</td><td>检查任务 ID</td></tr>
+  <tr><td>429</td><td>请求过于频繁</td><td>降低频率，稍后重试</td></tr>
+  <tr><td>5xx</td><td>服务暂时不可用</td><td>稍后重试；持续出现请联系我们</td></tr>
+</table>
+
+<h2 id="faq">常见问题</h2>
+<p><b>已经用火山方舟的代码，要改什么？</b><br>只需把接口地址换成 <code>$TWINLO_BASE_URL</code>，密钥换成我们的 <code>sk-</code> 密钥。</p>
+<p><b>视频生成多久完成？</b><br>一般几十秒到几分钟，高峰期排队会更久。</p>
+<p><b>任务失败会扣钱吗？</b><br>不会，失败任务的预扣费用会全额退回。</p>
+<p><b>联系我们</b><br>support@twinlo.ai</p>
+</div>
+
+<!-- ============================== English ============================== -->
+<div class="en">
+<h1>Twinlo API documentation</h1>
+<p class="lead">One API key for text and video models. Text models follow the OpenAI API; video models (Seedance) follow the Volcengine Ark video generation API.</p>
+
+<h2 id="start-en">Quick start</h2>
+<ol>
+  <li>Sign in to the console and create a key under API Keys (it starts with <code>sk-</code>).</li>
+  <li>The API base URL is this site: <code>$TWINLO_BASE_URL</code>; the examples below already use it.</li>
+  <li>Send the key with every request: <code>Authorization: Bearer sk-xxxx</code>.</li>
+</ol>
+<pre><code>export TWINLO_API_KEY="sk-xxxx"
+
+curl $TWINLO_BASE_URL/v1/models -H "Authorization: Bearer $TWINLO_API_KEY"</code></pre>
+<div class="note">A key spends your balance. Keep it out of web pages and public code; if it may have leaked, delete it in the console and create a new one.</div>
+
+<h2 id="models-en">Models and prices</h2>
+<p>Available models and their prices are listed in the console's Model Square; <code>GET /v1/models</code> returns the model list. Available now:</p>
+<table>
+  <tr><th>Type</th><th>Model</th><th>API</th></tr>
+  <tr><td>Video</td><td><code>doubao-seedance-2-5-260628</code><br><code>doubao-seedance-2-0-260128</code><br><code>doubao-seedance-2-0-fast-260128</code></td><td>Video generation (section 4)</td></tr>
+  <tr><td>Text</td><td><code>deepseek-v4.1-flash-1017</code><br><code>qwen-3.8-max</code></td><td><code>/v1/chat/completions</code></td></tr>
+</table>
+<p>Every call is charged to your balance by actual usage; each charge is listed under Usage Logs in the console.</p>
+
+<h2 id="chat-en">Chat</h2>
+<p><span class="method post">POST</span><code>/v1/chat/completions</code>, the same as OpenAI Chat Completions, with streaming (<code>"stream": true</code>).</p>
+<pre><code>curl $TWINLO_BASE_URL/v1/chat/completions \
+  -H "Authorization: Bearer $TWINLO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "deepseek-v4.1-flash-1017",
+    "messages": [{"role": "user", "content": "Introduce yourself in one sentence"}]
+  }'</code></pre>
+<p>With the official OpenAI SDK, change only <code>base_url</code>:</p>
+<pre><code>from openai import OpenAI
+
+client = OpenAI(base_url="$TWINLO_BASE_URL/v1", api_key="sk-xxxx")
+reply = client.chat.completions.create(
+    model="qwen-3.8-max",
+    messages=[{"role": "user", "content": "Hello"}],
+)
+print(reply.choices[0].message.content)</code></pre>
+<div class="tip">Text models price input, output and cache-hit tokens separately. Some cost double at peak hours (for <code>deepseek-v4.1-flash-1017</code>: Monday to Friday, 9:00–12:00 and 14:00–18:00 Beijing time); see Model Square.</div>
+
+<h2 id="video-en">Video generation (Seedance)</h2>
+<p>Video generation is asynchronous: create a task to get its ID, then query it until it finishes and returns the video link. Requests and responses match the Ark video generation API, so existing Ark code only needs a new base URL and key.</p>
+
+<h3 id="video-create-en">Create a task</h3>
+<p><span class="method post">POST</span><code>/api/v3/contents/generations/tasks</code></p>
+<table>
+  <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+  <tr><td><code>model</code></td><td>string</td><td>Required. See Model limits.</td></tr>
+  <tr><td><code>content</code></td><td>array</td><td>Required. The prompt and reference media; see Modes and examples.</td></tr>
+  <tr><td><code>resolution</code></td><td>string</td><td><code>480p</code> / <code>720p</code> / <code>1080p</code> / <code>4k</code>, as the model supports.</td></tr>
+  <tr><td><code>ratio</code></td><td>string</td><td>Aspect ratio such as <code>16:9</code>, <code>9:16</code>, <code>1:1</code>, <code>4:3</code>, <code>3:4</code>, <code>21:9</code>; with a first-frame image, <code>adaptive</code> follows the image.</td></tr>
+  <tr><td><code>duration</code></td><td>integer</td><td>Length in seconds; see Model limits.</td></tr>
+  <tr><td><code>generate_audio</code></td><td>boolean</td><td>Generate sound as well. Default <code>true</code>.</td></tr>
+  <tr><td><code>watermark</code></td><td>boolean</td><td>Add a watermark. Default <code>false</code>.</td></tr>
+  <tr><td><code>seed</code></td><td>integer</td><td>Random seed; the same request and seed give similar results.</td></tr>
+  <tr><td><code>return_last_frame</code></td><td>boolean</td><td>Also return the last frame as an image, to chain clips.</td></tr>
+</table>
+<pre><code>curl $TWINLO_BASE_URL/api/v3/contents/generations/tasks \
+  -H "Authorization: Bearer $TWINLO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "doubao-seedance-2-0-fast-260128",
+    "content": [{"type": "text", "text": "A white dog running on a beach at dawn"}],
+    "resolution": "720p",
+    "ratio": "16:9",
+    "duration": 5
+  }'</code></pre>
+<p>Response:</p>
+<pre><code>{ "id": "task_ocJYi2GUUSBSNQWsOwMHzIQpNoRimkAz" }</code></pre>
+
+<h3 id="video-query-en">Query a task</h3>
+<p><span class="method get">GET</span><code>/api/v3/contents/generations/tasks/{id}</code></p>
+<pre><code>curl $TWINLO_BASE_URL/api/v3/contents/generations/tasks/task_ocJYi2GUUSBSNQWsOwMHzIQpNoRimkAz \
+  -H "Authorization: Bearer $TWINLO_API_KEY"</code></pre>
+<p>A finished task (excerpt):</p>
+<pre><code>{
+  "id": "task_ocJYi2GUUSBSNQWsOwMHzIQpNoRimkAz",
+  "model": "doubao-seedance-2-0-fast-260128",
+  "status": "succeeded",
+  "content": { "video_url": "https://.../task_ocJYi2GU....mp4" },
+  "resolution": "480p",
+  "ratio": "16:9",
+  "duration": 4,
+  "framespersecond": 24,
+  "usage": { "completion_tokens": 40594, "total_tokens": 40594 },
+  "created_at": 1797241923,
+  "updated_at": 1797242152
+}</code></pre>
+<table>
+  <tr><th><code>status</code></th><th>Meaning</th></tr>
+  <tr><td><code>queued</code></td><td>Waiting</td></tr>
+  <tr><td><code>running</code></td><td>Generating</td></tr>
+  <tr><td><code>succeeded</code></td><td>Done; the video is at <code>content.video_url</code>, and the last frame at <code>content.last_frame_url</code> if requested</td></tr>
+  <tr><td><code>failed</code></td><td>Failed; the reason is in <code>error.message</code> and the held charge is refunded in full</td></tr>
+</table>
+<div class="tip">Query every 10 seconds or so. Most tasks finish in tens of seconds to a few minutes; higher resolutions and longer clips take longer.</div>
+<div class="note">Download the video soon after you get the link (within 24 hours); do not use our link as long-term storage.</div>
+
+<h3 id="video-modes-en">Modes and examples</h3>
+<p><code>content</code> holds one text prompt plus optional reference media. Each reference names its use with <code>role</code>; the modes below <b>cannot be mixed</b>.</p>
+<table>
+  <tr><th>Mode</th><th>What goes in content</th></tr>
+  <tr><td>Text to video</td><td>Text only</td></tr>
+  <tr><td>First frame</td><td>Text + 1 image with <code>role: "first_frame"</code></td></tr>
+  <tr><td>First and last frame</td><td>Text + 2 images: <code>first_frame</code> and <code>last_frame</code></td></tr>
+  <tr><td>Multimodal reference</td><td>Text + any mix of reference images (<code>reference_image</code>), videos (<code>reference_video</code>) and audio (<code>reference_audio</code>)</td></tr>
+</table>
+<p><b>First frame</b></p>
+<pre><code>"content": [
+  {"type": "text", "text": "The camera pushes in slowly as she turns and smiles"},
+  {"type": "image_url", "image_url": {"url": "https://example.com/first.png"}, "role": "first_frame"}
+]</code></pre>
+<p><b>First and last frame</b></p>
+<pre><code>"content": [
+  {"type": "text", "text": "Day turns into night"},
+  {"type": "image_url", "image_url": {"url": "https://example.com/day.png"}, "role": "first_frame"},
+  {"type": "image_url", "image_url": {"url": "https://example.com/night.png"}, "role": "last_frame"}
+]</code></pre>
+<p><b>Multimodal reference</b> (the person from the image, the moves from the video, the music from the audio)</p>
+<pre><code>"content": [
+  {"type": "text", "text": "The person in image 1 dances like video 1, to the music of audio 1"},
+  {"type": "image_url", "image_url": {"url": "https://example.com/person.png"}, "role": "reference_image"},
+  {"type": "video_url", "video_url": {"url": "https://example.com/dance.mp4"}, "role": "reference_video"},
+  {"type": "audio_url", "audio_url": {"url": "https://example.com/music.mp3"}, "role": "reference_audio"}
+]</code></pre>
+
+<h3 id="video-media-en">Passing images, video and audio</h3>
+<table>
+  <tr><th>Media</th><th>Public URL</th><th>Base64</th><th>Formats and limits</th></tr>
+  <tr><td>Image</td><td>Yes</td><td>Yes, as <code>data:image/png;base64,....</code> (lowercase format)</td><td>jpeg, png, webp, bmp, tiff, gif; up to 30 MB each; 300–6000 px per side; aspect ratio 0.4–2.5</td></tr>
+  <tr><td>Video</td><td>Yes</td><td><b>No</b>, URL only</td><td>mp4, mov; up to 200 MB each; 2.0 models 2–15 s each and 15 s in total; 2.5 2–30 s each and 30 s in total</td></tr>
+  <tr><td>Audio</td><td>Yes</td><td>Yes, as <code>data:audio/mp3;base64,....</code></td><td>wav, mp3; up to 15 MB each; same length limits as video</td></tr>
+</table>
+<div class="note">
+  <b>URLs</b> must be downloadable from the public internet (no sign-in, no private addresses); a signed URL must stay valid while the task waits and runs.<br>
+  <b>Base64</b>: the whole request body may not exceed 64 MB; send large files as URLs.<br>
+  Ark asset IDs (<code>asset://...</code>) are not available on this platform.
+</div>
+
+<h3 id="video-models-en">Model limits</h3>
+<table>
+  <tr><th>Model</th><th>Resolution</th><th>Length</th><th>Reference media</th></tr>
+  <tr><td><code>doubao-seedance-2-5-260628</code></td><td>480p, 720p, 1080p</td><td>4–30 s</td><td>30 images, 10 videos, 10 audio</td></tr>
+  <tr><td><code>doubao-seedance-2-0-260128</code></td><td>480p, 720p, 1080p, 4k</td><td>4–15 s</td><td>9 images, 3 videos, 3 audio</td></tr>
+  <tr><td><code>doubao-seedance-2-0-fast-260128</code></td><td>480p, 720p</td><td>4–15 s</td><td>9 images, 3 videos, 3 audio</td></tr>
+</table>
+
+<h3 id="video-billing-en">Billing</h3>
+<p>Video is billed by the tokens it uses, at the price per million tokens shown in Model Square; the price depends on resolution and on whether a reference video is given.</p>
+<pre><code>tokens ≈ (output seconds + reference video seconds) × width × height × 24 ÷ 1024</code></pre>
+<p>A 4-second 480p 16:9 clip without reference video is about 40,000 tokens. An estimate is held when you submit, and the actual tokens settle it when the task finishes; failed tasks are refunded in full. Each hold and settlement is listed in Usage Logs under its task ID.</p>
+
+<h2 id="errors-en">Errors</h2>
+<p>Chat errors follow the OpenAI format; video errors look like:</p>
+<pre><code>{ "error": { "code": "InvalidParameter", "message": "..." } }</code></pre>
+<table>
+  <tr><th>HTTP status</th><th>Meaning</th><th>What to do</th></tr>
+  <tr><td>400</td><td>Invalid request (resolution or length outside the model's range, unsupported media)</td><td>Fix the request as <code>message</code> says; do not retry</td></tr>
+  <tr><td>401</td><td>Missing or invalid key</td><td>Check the <code>Authorization</code> header</td></tr>
+  <tr><td>403</td><td>Insufficient balance, or the key may not use this model</td><td>Top up, or contact us to enable the model</td></tr>
+  <tr><td>404</td><td>Task not found</td><td>Check the task ID</td></tr>
+  <tr><td>429</td><td>Too many requests</td><td>Slow down and retry later</td></tr>
+  <tr><td>5xx</td><td>Service temporarily unavailable</td><td>Retry later; contact us if it persists</td></tr>
+</table>
+
+<h2 id="faq-en">FAQ</h2>
+<p><b>I already call Ark. What changes?</b><br>Only the base URL (<code>$TWINLO_BASE_URL</code>) and the key (your <code>sk-</code> key).</p>
+<p><b>How long does a video take?</b><br>Tens of seconds to a few minutes; longer at busy times.</p>
+<p><b>Am I charged for failed tasks?</b><br>No. The held charge of a failed task is refunded in full.</p>
+<p><b>Contact</b><br>support@twinlo.ai</p>
+</div>
+
+</main>
+</div>
+<script>
+  // The examples name this site's own address.
+  (function () {
+    var base = window.location.origin;
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue.indexOf('$TWINLO_BASE_URL') !== -1) {
+        node.nodeValue = node.nodeValue.split('$TWINLO_BASE_URL').join(base);
+      }
+    }
+  })();
+  function setLang(lang) {
+    document.body.dataset.lang = lang;
+    document.getElementById('b-zh').classList.toggle('on', lang === 'zh');
+    document.getElementById('b-en').classList.toggle('on', lang === 'en');
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    if (typeof updateAILinks === 'function') updateAILinks();
+    document.querySelectorAll('nav a').forEach(function (a) {
+      var id = a.getAttribute('href').replace('-en', '').slice(1);
+      a.setAttribute('href', '#' + id + (lang === 'en' ? '-en' : ''));
+    });
+  }
+  // Copy for AI: the Markdown copy of this page, in the language shown.
+  function markdownPath() {
+    return document.body.dataset.lang === 'zh' ? '/llms-full.zh.txt' : '/llms-full.txt';
+  }
+  function toggleAI(event) {
+    event.stopPropagation();
+    document.getElementById('ai').classList.toggle('open');
+  }
+  document.addEventListener('click', function () {
+    document.getElementById('ai').classList.remove('open');
+  });
+  function flash(el, zh, en) {
+    var old = el.innerHTML;
+    el.textContent = document.body.dataset.lang === 'zh' ? zh : en;
+    setTimeout(function () { el.innerHTML = old; }, 1500);
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    var area = document.createElement('textarea');
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+    return Promise.resolve();
+  }
+  function copyForAI(button) {
+    fetch(markdownPath()).then(function (r) { return r.text(); }).then(copyText).then(function () {
+      flash(button, '已复制，粘贴给 AI 助手即可', 'Copied; paste it into your AI assistant');
+    });
+  }
+  function updateAILinks() {
+    var url = window.location.origin + markdownPath();
+    var prompt = document.body.dataset.lang === 'zh'
+      ? '请阅读这份 Twinlo API 文档：' + url + ' ，然后帮我接入。'
+      : 'Read the Twinlo API documentation at ' + url + ' and help me integrate it.';
+    document.getElementById('ai-chatgpt').href = 'https://chatgpt.com/?q=' + encodeURIComponent(prompt);
+    document.getElementById('ai-claude').href = 'https://claude.ai/new?q=' + encodeURIComponent(prompt);
+    document.getElementById('ai-raw').href = markdownPath();
+  }
+  // A copy button on every code block.
+  document.querySelectorAll('main pre').forEach(function (pre) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy';
+    button.textContent = '复制 / Copy';
+    button.addEventListener('click', function () {
+      copyText(pre.querySelector('code').textContent).then(function () { flash(button, '已复制', 'Copied'); });
+    });
+    pre.appendChild(button);
+  });
+  // Open in the language the site is set to.
+  (function () {
+    var saved = '';
+    try { saved = localStorage.getItem('i18nextLng') || ''; } catch (e) {}
+    var lang = (saved || navigator.language || 'zh').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
+    if (lang === 'en') setLang('en');
+    updateAILinks();
+  })();
+</script>
+</body>
+</html>

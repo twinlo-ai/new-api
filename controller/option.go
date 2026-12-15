@@ -20,6 +20,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/setting/request_plugin_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
+	"github.com/QuantumNous/new-api/setting/twinlo_setting"
 
 	"github.com/gin-gonic/gin"
 )
@@ -215,6 +216,19 @@ func UpdateOption(c *gin.Context) {
 		// The request plugin API validates each instance config.
 		if option.Key == request_plugin_setting.InstancesOption {
 			common.ApiErrorT(c, "Request plugin instances cannot be changed through the general settings API")
+			return
+		}
+	}
+	// Twinlo: an admin IP allowlist must be well formed and must keep the
+	// administrator saving it in, or they would lock themselves out.
+	if option.Key == "twinlo_admin.ip_allowlist" {
+		entries, invalid := twinlo_setting.ParseAdminIPAllowlist(option.Value.(string))
+		if len(invalid) > 0 {
+			common.ApiErrorMsg(c, "不是有效的 IP 或网段 / Not an IP or CIDR range: "+strings.Join(invalid, ", "))
+			return
+		}
+		if len(entries) > 0 && !twinlo_setting.AdminIPAllowedBy(option.Value.(string), c.ClientIP()) {
+			common.ApiErrorMsg(c, "白名单里没有你当前的 IP（"+c.ClientIP()+"），保存后你会被挡在外面 / Your current IP "+c.ClientIP()+" is not in the list")
 			return
 		}
 	}

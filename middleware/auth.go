@@ -18,6 +18,7 @@ import (
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
+	"github.com/QuantumNous/new-api/setting/twinlo_setting"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -64,6 +65,11 @@ func authHelper(c *gin.Context, minRole int) {
 	}
 	if user.Role < minRole {
 		abortWithWebMessage(c, http.StatusForbidden, "AUTH_INSUFFICIENT_PRIVILEGE", common.NewMessage("Unauthorized, insufficient privileges"))
+		return
+	}
+	// Twinlo: administrators work only from the admin IP allowlist.
+	if user.Role >= common.RoleAdminUser && !twinlo_setting.AdminIPAllowed(c.ClientIP()) {
+		abortWithWebMessage(c, http.StatusForbidden, "AUTH_ADMIN_IP_NOT_ALLOWED", common.NewMessage("Administrators may only work from the admin IP allowlist"))
 		return
 	}
 	var lookup *accessTokenLookup

@@ -41,6 +41,17 @@ export const userFormSchema = z.object({
   quota_dollars: z.number().min(0).optional(),
   group: z.string().optional(),
   remark: z.string().optional(),
+  // Twinlo: account discount
+  discount: z.number().min(0.01).max(10).optional(),
+  // Twinlo: per-model discounts, as rows
+  model_discounts: z
+    .array(
+      z.object({
+        model: z.string(),
+        discount: z.number().min(0.01).max(10),
+      })
+    )
+    .optional(),
   admin_permissions: z
     .record(z.string(), z.record(z.string(), z.boolean()))
     .optional(),
@@ -60,6 +71,8 @@ export const USER_FORM_DEFAULT_VALUES: UserFormValues = {
   quota_dollars: 0,
   group: DEFAULT_GROUP,
   remark: '',
+  discount: 1,
+  model_discounts: [],
   // Filled against the backend catalog at render time; see UsersMutateDrawer.
   admin_permissions: {},
 }
@@ -94,13 +107,21 @@ export function transformFormDataToPayload(
     )
   }
 
-  // For create: only send required fields
+  // For create: the role, plus (Twinlo) the group, remark and discount; the
+  // starting quota is set through /api/user/manage once the account exists.
   if (userId === undefined) {
     payload.role = role
+    payload.group = data.group
+    payload.remark = data.remark || undefined
+    payload.discount = data.discount
+    payload.model_discounts = modelDiscountMap(data.model_discounts)
   } else {
     // For update: quota is adjusted atomically via /api/user/manage, not sent here
     payload.group = data.group
     payload.remark = data.remark || undefined
+    payload.discount = data.discount
+    // Always sent, so rows removed in the form are removed.
+    payload.model_discounts = modelDiscountMap(data.model_discounts)
     payload.id = userId
   }
 
@@ -121,6 +142,22 @@ export function transformUserToFormDefaults(user: User): UserFormValues {
     quota_dollars: quotaUnitsToDollars(user.quota),
     group: user.group || DEFAULT_GROUP,
     remark: user.remark || '',
+    discount: user.discount && user.discount > 0 ? user.discount : 1,
+    model_discounts: Object.entries(user.model_discounts ?? {}).map(
+      ([model, discount]) => ({ model, discount })
+    ),
     admin_permissions: user.admin_permissions ?? {},
   }
+}
+
+/** Twinlo: per-model discount rows as the API takes them; blank rows drop. */
+function modelDiscountMap(
+  rows: { model: string; discount: number }[] | undefined
+): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const row of rows ?? []) {
+    const name = row.model.trim()
+    if (name) out[name] = row.discount
+  }
+  return out
 }

@@ -2,6 +2,7 @@ package router
 
 import (
 	"embed"
+	"io/fs"
 	"net/http"
 	"strings"
 
@@ -21,6 +22,21 @@ type WebAssets struct {
 func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.HandlerFunc) {
 	frontendFS := common.EmbedFolder(assets.BuildFS, "web/dist")
 	compress := gzip.Gzip(gzip.DefaultCompression)
+
+	// Twinlo: the API docs, a standalone page from web/public/docs. Served on
+	// its own route: the file server bounces /docs and /docs/ between each
+	// other for an embedded directory.
+	if docs, err := fs.ReadFile(assets.BuildFS, "web/dist/docs/index.html"); err == nil {
+		serveDocs := func(c *gin.Context) {
+			c.Header("Cache-Control", "no-cache")
+			c.Data(http.StatusOK, "text/html; charset=utf-8", docs)
+		}
+		router.GET("/docs", compress, serveDocs)
+		router.GET("/docs/", compress, serveDocs)
+		if err := setTwinloDocsRoutes(router, docs, compress); err != nil {
+			common.SysError("twinlo docs: " + err.Error())
+		}
+	}
 
 	router.NoRoute(
 		pluginDispatcher,

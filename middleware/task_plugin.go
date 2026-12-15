@@ -304,11 +304,7 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 				abortTaskPluginRouteError(c, http.StatusNotFound)
 				return
 			}
-			if len(eligible) > 1 {
-				for index, detail := range failures {
-					failures[index] = strings.Join(rejectedPlugins[detail], ", ") + ": " + detail
-				}
-			}
+			// Twinlo: callers never see plugin keys; the warnings above log them.
 			abortTaskPluginRouteErrorDetail(c, http.StatusBadRequest, strings.Join(failures, "; "))
 			return
 		}
@@ -395,7 +391,7 @@ func checkTaskPluginRouteIntent(generation *pluginruntime.RoutingGeneration, can
 		// declared spelling, a channel alias by the alias.
 		served, declared, owned := model.ResolveTaskPluginModel(generation, modelName, candidate.Plugin.Meta.Models)
 		if !owned {
-			return intent, "model_not_owned", fmt.Sprintf("model %q is not served by this plugin", modelName)
+			return intent, "model_not_owned", fmt.Sprintf("model %q is not available", modelName)
 		}
 		if len(candidate.Route.Models) > 0 && !slices.Contains(candidate.Route.Models, declared) {
 			return intent, "resolved_model_not_allowed", fmt.Sprintf("model %q is not allowed on this route", modelName)
@@ -883,7 +879,7 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 				detail = "decoded request is missing a model"
 			} else if model != pinned.Model || (pinned.MappedModel == "" && !slices.Contains(candidate.Plugin.Meta.Models, model)) {
 				reason = "resolved_model_not_owned"
-				detail = fmt.Sprintf("model %q is not served by this plugin", model)
+				detail = fmt.Sprintf("model %q is not available", model)
 			}
 			if detail != "" {
 				logger.LogWarn(c, common.LogText("task_plugin subsystem=endpoint event=prepare_rejected generation=%d plugin=%q stage=parse_request reason=%s err=%q elapsed_ms=%d",
@@ -902,11 +898,7 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 			}
 		}
 		if len(accepted) == 0 {
-			if len(candidates) > 1 {
-				for index, detail := range failures {
-					failures[index] = strings.Join(rejectedPlugins[detail], ", ") + ": " + detail
-				}
-			}
+			// Twinlo: callers never see plugin keys; the warnings above log them.
 			abortWithOpenAiMessage(c, http.StatusBadRequest, strings.Join(failures, "; "))
 			return
 		}
@@ -1384,7 +1376,7 @@ func applyOriginTaskIntent(c *gin.Context, intent map[string]any, meta pluginrun
 			return &originTaskIntentError{Code: "origin_task_not_found", Message: "origin task not found or not owned by you", StatusCode: http.StatusBadRequest}
 		}
 		if _, allowed := allowedPlatform[task.Platform]; !allowed {
-			return &originTaskIntentError{Code: "origin_task_platform_mismatch", Message: "origin task does not belong to this plugin", StatusCode: http.StatusBadRequest}
+			return &originTaskIntentError{Code: "origin_task_platform_mismatch", Message: "origin task does not match this request", StatusCode: http.StatusBadRequest}
 		}
 		if channelID == 0 {
 			channelID = task.ChannelId

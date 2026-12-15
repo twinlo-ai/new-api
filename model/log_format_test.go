@@ -242,3 +242,28 @@ func TestLogFormattingPreservesLargeIntegerLexemes(t *testing.T) {
 		assert.Equal(t, unprivileged, adminLogs[0].Other)
 	})
 }
+
+func TestUpstreamRequestIdIsAdminOnly(t *testing.T) {
+	newLogs := func() []*Log {
+		return []*Log{{RequestId: "local-request", UpstreamRequestId: "upstream-gateway-request", Other: `{"model_price":1}`}}
+	}
+
+	t.Run("user", func(t *testing.T) {
+		logs := newLogs()
+		formatUserLogs(logs, 0)
+		assert.Empty(t, logs[0].UpstreamRequestId)
+		assert.Equal(t, "local-request", logs[0].RequestId)
+	})
+
+	t.Run("admin", func(t *testing.T) {
+		logs := newLogs()
+		FormatAdminLogs(logs)
+		assert.Equal(t, "upstream-gateway-request", logs[0].UpstreamRequestId)
+	})
+
+	t.Run("root", func(t *testing.T) {
+		logs := newLogs()
+		FormatRootLogs(logs)
+		assert.Equal(t, "upstream-gateway-request", logs[0].UpstreamRequestId)
+	})
+}

@@ -50,6 +50,11 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model
 	other := model.NewLogOther()
 	other.SetPublic("is_task", true)
 	other.SetPublic("request_path", c.Request.URL.Path)
+	// Twinlo: the submit log names its task so callers can match it with
+	// the settlement log, which already does.
+	if task != nil && task.TaskID != "" {
+		other.SetPublic("task_id", task.TaskID)
+	}
 	if taskDeliveredInline(c, task) {
 		other.SetPublic("task_sync", true)
 	}
@@ -418,6 +423,7 @@ func RecalculateTaskQuotaByTokens(ctx context.Context, task *model.Task, totalTo
 	} else {
 		finalGroupRatio = groupRatio
 	}
+	finalGroupRatio *= model.GetUserModelDiscount(task.UserId, task.Properties.OriginModelName) // Twinlo: account discount
 
 	// 计算 OtherRatios 乘积（视频折扣、时长等）
 	otherMultiplier := 1.0

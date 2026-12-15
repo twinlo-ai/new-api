@@ -59,6 +59,8 @@ export const userSchema = z.object({
   last_login_at: z.number().optional(),
   DeletedAt: z.any().nullable().optional(),
   remark: z.string().optional(),
+  discount: z.number().optional(), // Twinlo: account discount
+  model_discounts: z.record(z.string(), z.number()).optional(), // Twinlo
   admin_permissions: z
     .record(z.string(), z.record(z.string(), z.boolean()))
     .optional(),
@@ -125,6 +127,8 @@ export interface UserFormData {
   quota?: number // Only used when updating user
   group?: string // Only used when updating user
   remark?: string // Only used when updating user
+  discount?: number // Twinlo: account discount
+  model_discounts?: Record<string, number> // Twinlo: per-model discounts
   admin_permissions?: AdminPermissionMatrix
 }
 
