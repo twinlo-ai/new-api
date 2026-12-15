@@ -69,13 +69,18 @@
   <a href="#start"><span class="zh">快速开始</span><span class="en">Quick start</span></a>
   <a href="#models"><span class="zh">模型与价格</span><span class="en">Models and prices</span></a>
   <a href="#chat"><span class="zh">文本对话</span><span class="en">Chat</span></a>
-  <a href="#video"><span class="zh">视频生成</span><span class="en">Video generation</span></a>
+  <a href="#video"><span class="zh">视频生成（Seedance）</span><span class="en">Video generation (Seedance)</span></a>
   <a class="sub" href="#video-create"><span class="zh">提交任务</span><span class="en">Create a task</span></a>
   <a class="sub" href="#video-query"><span class="zh">查询任务</span><span class="en">Query a task</span></a>
   <a class="sub" href="#video-modes"><span class="zh">生成方式与示例</span><span class="en">Modes and examples</span></a>
   <a class="sub" href="#video-media"><span class="zh">图片、视频、音频怎么传</span><span class="en">Passing images, video, audio</span></a>
   <a class="sub" href="#video-models"><span class="zh">各模型能力</span><span class="en">Model limits</span></a>
   <a class="sub" href="#video-billing"><span class="zh">计费方式</span><span class="en">Billing</span></a>
+  <a href="#wan"><span class="zh">视频生成（万相）</span><span class="en">Video generation (Wan)</span></a>
+  <a class="sub" href="#wan-create"><span class="zh">提交任务</span><span class="en">Create a task</span></a>
+  <a class="sub" href="#wan-query"><span class="zh">查询任务</span><span class="en">Query a task</span></a>
+  <a class="sub" href="#wan-media"><span class="zh">参考素材</span><span class="en">Reference media</span></a>
+  <a class="sub" href="#wan-billing"><span class="zh">计费方式</span><span class="en">Billing</span></a>
   <a href="#errors"><span class="zh">错误码</span><span class="en">Errors</span></a>
   <a href="#faq"><span class="zh">常见问题</span><span class="en">FAQ</span></a>
 </nav>
@@ -84,7 +89,7 @@
 <!-- ============================== 中文 ============================== -->
 <div class="zh">
 <h1>Twinlo API 文档</h1>
-<p class="lead">一个 API 密钥接入文本和视频模型。文本模型兼容 OpenAI 接口；视频模型（Seedance）兼容火山方舟的视频生成接口。</p>
+<p class="lead">一个 API 密钥接入文本和视频模型。文本模型兼容 OpenAI 接口；视频模型 Seedance 兼容火山方舟的视频生成接口，万相（happywan）兼容阿里云百炼的视频生成接口。</p>
 
 <h2 id="start">快速开始</h2>
 <ol>
@@ -101,7 +106,8 @@ curl $TWINLO_BASE_URL/v1/models -H "Authorization: Bearer $TWINLO_API_KEY"</code
 <p>当前可用的模型和价格以控制台「模型广场」为准，也可以调用 <code>GET /v1/models</code> 获取模型列表。首批开放：</p>
 <table>
   <tr><th>类型</th><th>模型</th><th>接口</th></tr>
-  <tr><td>视频</td><td><code>doubao-seedance-2-5-260628</code><br><code>doubao-seedance-2-0-260128</code><br><code>doubao-seedance-2-0-fast-260128</code></td><td>视频生成（下文第 4 节）</td></tr>
+  <tr><td>视频</td><td><code>doubao-seedance-2-5-260628</code><br><code>doubao-seedance-2-0-260128</code><br><code>doubao-seedance-2-0-fast-260128</code></td><td>视频生成（Seedance）</td></tr>
+  <tr><td>视频</td><td><code>happywan</code><br><code>happywan-prime</code></td><td>视频生成（万相）</td></tr>
   <tr><td>文本</td><td><code>deepseek-v4.1-flash-1017</code><br><code>qwen-3.8-max</code></td><td><code>/v1/chat/completions</code></td></tr>
 </table>
 <p>所有调用按实际用量从账号余额扣费，每次扣费都能在控制台「使用日志」里查到明细。</p>
@@ -238,9 +244,95 @@ print(reply.choices[0].message.content)</code></pre>
 <pre><code>token 数 ≈ (输出秒数 + 参考视频秒数) × 宽 × 高 × 24 ÷ 1024</code></pre>
 <p>例如 480p、16:9、4 秒、不带参考视频，约 4 万 token。提交时按估算先预扣，任务完成后按实际 token 多退少补；任务失败全额退回。每笔预扣和结算都能在「使用日志」里按任务 ID 查到。</p>
 
+<h2 id="wan">视频生成（万相）</h2>
+<p><code>happywan</code> 和 <code>happywan-prime</code> 是万相 3.0 视频模型，支持文生视频、首帧/首尾帧生视频和多模态参考（参考图、参考视频、参考音频）。同样是异步任务：先提交拿到任务 ID，再轮询查询。请求和返回格式与阿里云百炼的视频生成接口一致，已有百炼代码只需换接口地址和密钥。</p>
+<table>
+  <tr><th>模型</th><th>特点</th></tr>
+  <tr><td><code>happywan</code></td><td>标准版，参考视频和生成视频同价</td></tr>
+  <tr><td><code>happywan-prime</code></td><td>高速版，生成视频单价更高，参考视频单价更低</td></tr>
+</table>
+
+<h3 id="wan-create">提交任务</h3>
+<p><span class="method post">POST</span><code>/api/v1/services/aigc/video-generation/video-synthesis</code></p>
+<table>
+  <tr><th>参数</th><th>类型</th><th>说明</th></tr>
+  <tr><td><code>model</code></td><td>string</td><td>必填。<code>happywan</code> 或 <code>happywan-prime</code>。</td></tr>
+  <tr><td><code>input.prompt</code></td><td>string</td><td>提示词。没有参考素材时必填。用多模态参考时，可以用「视频1」「图1」指代 <code>media</code> 里的素材。</td></tr>
+  <tr><td><code>input.media</code></td><td>array</td><td>参考素材，见「参考素材」。</td></tr>
+  <tr><td><code>parameters.resolution</code></td><td>string</td><td><code>480P</code> / <code>720P</code> / <code>1080P</code>。<b>不传默认 1080P</b>，价格最高，建议明确指定。</td></tr>
+  <tr><td><code>parameters.ratio</code></td><td>string</td><td><code>16:9</code>、<code>9:16</code>、<code>1:1</code>、<code>4:3</code>、<code>3:4</code>、<code>21:9</code> 或 <code>adaptive</code>（默认，由模型决定）。</td></tr>
+  <tr><td><code>parameters.duration</code></td><td>integer</td><td>视频时长（秒），2–30，默认 5；传 <code>-1</code> 由模型按内容决定时长（最长 30 秒）。</td></tr>
+  <tr><td><code>parameters.prompt_extend</code></td><td>boolean</td><td>是否自动扩写提示词，默认 <code>true</code>。想严格按你的提示词生成时设为 <code>false</code>。</td></tr>
+  <tr><td><code>parameters.watermark</code></td><td>boolean</td><td>是否带水印。</td></tr>
+  <tr><td><code>parameters.seed</code></td><td>integer</td><td>随机种子，-1 到 2147483647。</td></tr>
+</table>
+<pre><code>curl $TWINLO_BASE_URL/api/v1/services/aigc/video-generation/video-synthesis \
+  -H "Authorization: Bearer $TWINLO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "X-DashScope-Async: enable" \
+  -d '{
+    "model": "happywan",
+    "input": {"prompt": "清晨的湖面上，一只纸船随着微风缓缓漂动"},
+    "parameters": {"resolution": "720P", "ratio": "16:9", "duration": 5}
+  }'</code></pre>
+<p>返回：</p>
+<pre><code>{ "output": { "task_id": "task_nP0OXeUv4DubZrmH1kubJIneHSzo2VCJ", "task_status": "PENDING" } }</code></pre>
+<div class="tip"><code>X-DashScope-Async: enable</code> 请求头可加可不加：万相视频总是以异步任务执行。</div>
+
+<h3 id="wan-query">查询任务</h3>
+<p><span class="method get">GET</span><code>/api/v1/tasks/{task_id}</code></p>
+<pre><code>curl $TWINLO_BASE_URL/api/v1/tasks/task_nP0OXeUv4DubZrmH1kubJIneHSzo2VCJ \
+  -H "Authorization: Bearer $TWINLO_API_KEY"</code></pre>
+<p>任务完成后的返回（节选）：</p>
+<pre><code>{
+  "output": {
+    "task_id": "task_nP0OXeUv4DubZrmH1kubJIneHSzo2VCJ",
+    "task_status": "SUCCEEDED",
+    "video_url": "https://.../task_nP0OXeUv....mp4",
+    "submit_time": "2026-12-15 14:35:26.119",
+    "end_time": "2026-12-15 14:38:50.669"
+  },
+  "usage": { "SR": 480, "ratio": "16:9", "duration": 2, "input_video_duration": 0, "output_video_duration": 2, "fps": 24 }
+}</code></pre>
+<table>
+  <tr><th><code>output.task_status</code></th><th>含义</th></tr>
+  <tr><td><code>PENDING</code></td><td>排队中</td></tr>
+  <tr><td><code>RUNNING</code></td><td>生成中</td></tr>
+  <tr><td><code>SUCCEEDED</code></td><td>完成，视频链接在 <code>output.video_url</code></td></tr>
+  <tr><td><code>FAILED</code></td><td>失败，原因在 <code>output.message</code>；预扣的费用会全额退回</td></tr>
+  <tr><td><code>UNKNOWN</code></td><td>没有这个任务（任务 ID 写错，或不是这个密钥所属账号的任务）</td></tr>
+</table>
+<p><code>usage</code> 里的 <code>input_video_duration</code> 是参考视频秒数、<code>output_video_duration</code> 是生成视频秒数，计费就按这两个数。</p>
+<div class="tip">建议每 10 秒查询一次。一般 1–5 分钟完成，分辨率越高、时长越长越慢。视频链接同样请尽快下载保存。</div>
+
+<h3 id="wan-media">参考素材</h3>
+<p><code>input.media</code> 是数组，每项是 <code>{"type": "...", "url": "..."}</code>。素材必须是公网能直接下载的 URL。下面两种方式<b>不能混用</b>：</p>
+<table>
+  <tr><th>方式</th><th>media 里放什么</th></tr>
+  <tr><td>首帧 / 首尾帧生视频</td><td><code>first_frame</code> 1 张图，可再加 <code>last_frame</code> 1 张图（有尾帧就必须有首帧）</td></tr>
+  <tr><td>多模态参考</td><td><code>reference_image</code> 最多 10 张、<code>reference_video</code> 最多 5 段（合计不超过 15 秒）、<code>reference_audio</code> 最多 5 段，可任意组合</td></tr>
+</table>
+<p><b>首帧生视频</b></p>
+<pre><code>"input": {
+  "prompt": "镜头缓慢推进，人物转身微笑",
+  "media": [{"type": "first_frame", "url": "https://example.com/first.png"}]
+}</code></pre>
+<p><b>参考视频</b>（模仿视频1的动作）</p>
+<pre><code>"input": {
+  "prompt": "一只纸船在平静的湖面上，按视频1的运动方式漂动",
+  "media": [{"type": "reference_video", "url": "https://example.com/motion.mp4"}]
+}</code></pre>
+
+<h3 id="wan-billing">计费方式</h3>
+<p>万相按<b>秒</b>计费，每秒单价按分辨率区分，见模型广场：</p>
+<pre><code>费用 = 生成视频秒数 × 生成视频单价 + 参考视频秒数 × 参考视频单价</code></pre>
+<p><code>happywan</code> 两种单价相同；<code>happywan-prime</code> 生成视频更贵、参考视频更便宜。提交时先按时长预扣：生成视频按你传的 <code>duration</code>（传 <code>-1</code> 按 30 秒），带参考视频时参考视频按上限 15 秒；任务完成后按 <code>usage</code> 里的实际秒数多退少补，失败全额退回。</p>
+
 <h2 id="errors">错误码</h2>
-<p>文本接口的错误格式与 OpenAI 一致；视频接口的错误格式为：</p>
+<p>文本接口的错误格式与 OpenAI 一致；Seedance 视频接口的错误格式为：</p>
 <pre><code>{ "error": { "code": "InvalidParameter", "message": "..." } }</code></pre>
+<p>万相视频接口与百炼一致，没有外层的 <code>error</code>：</p>
+<pre><code>{ "code": "InvalidParameter", "message": "happywan duration must be -1 or an integer between 2 and 30" }</code></pre>
 <table>
   <tr><th>HTTP 状态码</th><th>含义</th><th>怎么处理</th></tr>
   <tr><td>400</td><td>参数错误（如分辨率或时长超出模型范围、素材格式不对）</td><td>按 <code>message</code> 修改请求，不要重试</td></tr>
@@ -252,7 +344,7 @@ print(reply.choices[0].message.content)</code></pre>
 </table>
 
 <h2 id="faq">常见问题</h2>
-<p><b>已经用火山方舟的代码，要改什么？</b><br>只需把接口地址换成 <code>$TWINLO_BASE_URL</code>，密钥换成我们的 <code>sk-</code> 密钥。</p>
+<p><b>已经用火山方舟或阿里云百炼的代码，要改什么？</b><br>只需把接口地址换成 <code>$TWINLO_BASE_URL</code>，密钥换成我们的 <code>sk-</code> 密钥；万相的模型名用 <code>happywan</code> 或 <code>happywan-prime</code>。</p>
 <p><b>视频生成多久完成？</b><br>一般几十秒到几分钟，高峰期排队会更久。</p>
 <p><b>任务失败会扣钱吗？</b><br>不会，失败任务的预扣费用会全额退回。</p>
 <p><b>联系我们</b><br>support@twinlo.ai</p>
@@ -261,7 +353,7 @@ print(reply.choices[0].message.content)</code></pre>
 <!-- ============================== English ============================== -->
 <div class="en">
 <h1>Twinlo API documentation</h1>
-<p class="lead">One API key for text and video models. Text models follow the OpenAI API; video models (Seedance) follow the Volcengine Ark video generation API.</p>
+<p class="lead">One API key for text and video models. Text models follow the OpenAI API; Seedance video models follow the Volcengine Ark video generation API, and Wan (happywan) follows the Alibaba Cloud Model Studio (DashScope) video generation API.</p>
 
 <h2 id="start-en">Quick start</h2>
 <ol>
@@ -278,7 +370,8 @@ curl $TWINLO_BASE_URL/v1/models -H "Authorization: Bearer $TWINLO_API_KEY"</code
 <p>Available models and their prices are listed in the console's Model Square; <code>GET /v1/models</code> returns the model list. Available now:</p>
 <table>
   <tr><th>Type</th><th>Model</th><th>API</th></tr>
-  <tr><td>Video</td><td><code>doubao-seedance-2-5-260628</code><br><code>doubao-seedance-2-0-260128</code><br><code>doubao-seedance-2-0-fast-260128</code></td><td>Video generation (section 4)</td></tr>
+  <tr><td>Video</td><td><code>doubao-seedance-2-5-260628</code><br><code>doubao-seedance-2-0-260128</code><br><code>doubao-seedance-2-0-fast-260128</code></td><td>Video generation (Seedance)</td></tr>
+  <tr><td>Video</td><td><code>happywan</code><br><code>happywan-prime</code></td><td>Video generation (Wan)</td></tr>
   <tr><td>Text</td><td><code>deepseek-v4.1-flash-1017</code><br><code>qwen-3.8-max</code></td><td><code>/v1/chat/completions</code></td></tr>
 </table>
 <p>Every call is charged to your balance by actual usage; each charge is listed under Usage Logs in the console.</p>
@@ -415,9 +508,95 @@ print(reply.choices[0].message.content)</code></pre>
 <pre><code>tokens ≈ (output seconds + reference video seconds) × width × height × 24 ÷ 1024</code></pre>
 <p>A 4-second 480p 16:9 clip without reference video is about 40,000 tokens. An estimate is held when you submit, and the actual tokens settle it when the task finishes; failed tasks are refunded in full. Each hold and settlement is listed in Usage Logs under its task ID.</p>
 
+<h2 id="wan-en">Video generation (Wan)</h2>
+<p><code>happywan</code> and <code>happywan-prime</code> are Wan 3.0 video models: text to video, first frame (and last frame) to video, and multimodal reference (reference images, videos and audio). Tasks are asynchronous as well: submit to get a task ID, then poll it. Requests and replies follow the Alibaba Cloud Model Studio (DashScope) video generation API; existing DashScope code only needs our base URL and key.</p>
+<table>
+  <tr><th>Model</th><th>Notes</th></tr>
+  <tr><td><code>happywan</code></td><td>Standard; reference and generated video cost the same per second</td></tr>
+  <tr><td><code>happywan-prime</code></td><td>Fast; generated video costs more per second, reference video less</td></tr>
+</table>
+
+<h3 id="wan-create-en">Create a task</h3>
+<p><span class="method post">POST</span><code>/api/v1/services/aigc/video-generation/video-synthesis</code></p>
+<table>
+  <tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+  <tr><td><code>model</code></td><td>string</td><td>Required. <code>happywan</code> or <code>happywan-prime</code>.</td></tr>
+  <tr><td><code>input.prompt</code></td><td>string</td><td>The prompt; required without reference media. With references, "video 1", "image 1" refer to the items of <code>media</code>.</td></tr>
+  <tr><td><code>input.media</code></td><td>array</td><td>Reference media, see Reference media.</td></tr>
+  <tr><td><code>parameters.resolution</code></td><td>string</td><td><code>480P</code> / <code>720P</code> / <code>1080P</code>. <b>Defaults to 1080P</b>, the most expensive; set it explicitly.</td></tr>
+  <tr><td><code>parameters.ratio</code></td><td>string</td><td><code>16:9</code>, <code>9:16</code>, <code>1:1</code>, <code>4:3</code>, <code>3:4</code>, <code>21:9</code> or <code>adaptive</code> (default, chosen by the model).</td></tr>
+  <tr><td><code>parameters.duration</code></td><td>integer</td><td>Length in seconds, 2–30, default 5; <code>-1</code> lets the model choose (up to 30 s).</td></tr>
+  <tr><td><code>parameters.prompt_extend</code></td><td>boolean</td><td>Rewrite the prompt for richer detail, default <code>true</code>; set <code>false</code> to follow your prompt strictly.</td></tr>
+  <tr><td><code>parameters.watermark</code></td><td>boolean</td><td>Add a watermark.</td></tr>
+  <tr><td><code>parameters.seed</code></td><td>integer</td><td>Random seed, -1 to 2147483647.</td></tr>
+</table>
+<pre><code>curl $TWINLO_BASE_URL/api/v1/services/aigc/video-generation/video-synthesis \
+  -H "Authorization: Bearer $TWINLO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "X-DashScope-Async: enable" \
+  -d '{
+    "model": "happywan",
+    "input": {"prompt": "A paper boat drifting on a calm lake at sunrise"},
+    "parameters": {"resolution": "720P", "ratio": "16:9", "duration": 5}
+  }'</code></pre>
+<p>Reply:</p>
+<pre><code>{ "output": { "task_id": "task_nP0OXeUv4DubZrmH1kubJIneHSzo2VCJ", "task_status": "PENDING" } }</code></pre>
+<div class="tip">The <code>X-DashScope-Async: enable</code> header is optional: Wan video always runs as an asynchronous task.</div>
+
+<h3 id="wan-query-en">Query a task</h3>
+<p><span class="method get">GET</span><code>/api/v1/tasks/{task_id}</code></p>
+<pre><code>curl $TWINLO_BASE_URL/api/v1/tasks/task_nP0OXeUv4DubZrmH1kubJIneHSzo2VCJ \
+  -H "Authorization: Bearer $TWINLO_API_KEY"</code></pre>
+<p>A finished task (abridged):</p>
+<pre><code>{
+  "output": {
+    "task_id": "task_nP0OXeUv4DubZrmH1kubJIneHSzo2VCJ",
+    "task_status": "SUCCEEDED",
+    "video_url": "https://.../task_nP0OXeUv....mp4",
+    "submit_time": "2026-12-15 14:35:26.119",
+    "end_time": "2026-12-15 14:38:50.669"
+  },
+  "usage": { "SR": 480, "ratio": "16:9", "duration": 2, "input_video_duration": 0, "output_video_duration": 2, "fps": 24 }
+}</code></pre>
+<table>
+  <tr><th><code>output.task_status</code></th><th>Meaning</th></tr>
+  <tr><td><code>PENDING</code></td><td>Queued</td></tr>
+  <tr><td><code>RUNNING</code></td><td>Generating</td></tr>
+  <tr><td><code>SUCCEEDED</code></td><td>Done; the video is at <code>output.video_url</code></td></tr>
+  <tr><td><code>FAILED</code></td><td>Failed; the reason is in <code>output.message</code>, and the held charge is refunded in full</td></tr>
+  <tr><td><code>UNKNOWN</code></td><td>No such task (a wrong ID, or a task of another account)</td></tr>
+</table>
+<p>In <code>usage</code>, <code>input_video_duration</code> is the reference video length and <code>output_video_duration</code> the generated length; billing uses these two.</p>
+<div class="tip">Poll every 10 seconds. A task usually takes 1–5 minutes, longer for higher resolutions and lengths. Download the video soon after it is ready.</div>
+
+<h3 id="wan-media-en">Reference media</h3>
+<p><code>input.media</code> is an array of <code>{"type": "...", "url": "..."}</code>. Each URL must be publicly downloadable. The two ways below <b>cannot be mixed</b>:</p>
+<table>
+  <tr><th>Way</th><th>What goes in media</th></tr>
+  <tr><td>First frame / first and last frame</td><td>One <code>first_frame</code> image, optionally one <code>last_frame</code> image (a last frame needs a first frame)</td></tr>
+  <tr><td>Multimodal reference</td><td>Up to 10 <code>reference_image</code>, up to 5 <code>reference_video</code> (15 s in total), up to 5 <code>reference_audio</code>, in any combination</td></tr>
+</table>
+<p><b>First frame to video</b></p>
+<pre><code>"input": {
+  "prompt": "The camera pushes in slowly; the person turns and smiles",
+  "media": [{"type": "first_frame", "url": "https://example.com/first.png"}]
+}</code></pre>
+<p><b>Reference video</b> (follow the motion of video 1)</p>
+<pre><code>"input": {
+  "prompt": "A paper boat on a calm lake, moving the way video 1 moves",
+  "media": [{"type": "reference_video", "url": "https://example.com/motion.mp4"}]
+}</code></pre>
+
+<h3 id="wan-billing-en">Billing</h3>
+<p>Wan is billed <b>per second</b>, at per-second prices by resolution shown in Model Square:</p>
+<pre><code>cost = generated seconds × generated price + reference video seconds × reference price</code></pre>
+<p>For <code>happywan</code> the two prices are equal; <code>happywan-prime</code> charges more for generated video and less for reference video. A hold is taken when you submit: the generated part at your <code>duration</code> (30 s for <code>-1</code>), and with reference videos 15 s of reference; when the task finishes, the actual seconds in <code>usage</code> settle it, and failed tasks are refunded in full.</p>
+
 <h2 id="errors-en">Errors</h2>
-<p>Chat errors follow the OpenAI format; video errors look like:</p>
+<p>Chat errors follow the OpenAI format; Seedance video errors look like:</p>
 <pre><code>{ "error": { "code": "InvalidParameter", "message": "..." } }</code></pre>
+<p>Wan video errors follow DashScope, without the outer <code>error</code>:</p>
+<pre><code>{ "code": "InvalidParameter", "message": "happywan duration must be -1 or an integer between 2 and 30" }</code></pre>
 <table>
   <tr><th>HTTP status</th><th>Meaning</th><th>What to do</th></tr>
   <tr><td>400</td><td>Invalid request (resolution or length outside the model's range, unsupported media)</td><td>Fix the request as <code>message</code> says; do not retry</td></tr>
@@ -429,7 +608,7 @@ print(reply.choices[0].message.content)</code></pre>
 </table>
 
 <h2 id="faq-en">FAQ</h2>
-<p><b>I already call Ark. What changes?</b><br>Only the base URL (<code>$TWINLO_BASE_URL</code>) and the key (your <code>sk-</code> key).</p>
+<p><b>I already call Ark or DashScope. What changes?</b><br>Only the base URL (<code>$TWINLO_BASE_URL</code>) and the key (your <code>sk-</code> key); for Wan, the model name is <code>happywan</code> or <code>happywan-prime</code>.</p>
 <p><b>How long does a video take?</b><br>Tens of seconds to a few minutes; longer at busy times.</p>
 <p><b>Am I charged for failed tasks?</b><br>No. The held charge of a failed task is refunded in full.</p>
 <p><b>Contact</b><br>support@twinlo.ai</p>
