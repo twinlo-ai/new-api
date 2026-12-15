@@ -50,7 +50,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
       go test -count=1 ./setting/twinlo_setting && \
       go test -count=1 ./router -run TwinloDocs && \
       go test -count=1 ./service -run 'TestLogTaskConsumption|TaskBilling|TaskQuota|TestTaskErrorWrapper|UserDiscount' && \
-      go test -count=1 ./controller -run 'TwinloUpstream|TwinloHome|TwinloModelDiscounts|AccountDiscount'; \
+      go test -count=1 ./controller -run 'TwinloUpstream|TwinloHome|TwinloModelDiscounts|TwinloTask|AccountDiscount|TestTasksToDto|TaskLog'; \
     fi
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     go build -pgo="$(go list -m -f '{{.Dir}}' github.com/MoeForge/moejs)/default.pgo" \
