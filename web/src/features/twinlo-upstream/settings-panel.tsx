@@ -49,7 +49,7 @@ const TEXT = {
     discountFailed: '读取失败：',
     discountUnknown: '还没读取，保存后同步一次',
     alert: '余额预警',
-    alertHint: '余额低于预警线时，按超级管理员「个人设置 → 通知设置」里的方式（邮件、Webhook 等）通知，每天最多一次。0 表示不提醒。',
+    alertHint: '余额低于预警线时，按超级管理员「个人设置 → 通知设置」里的方式（邮件、Webhook、钉钉等）通知，每天最多一次。0 表示不提醒。',
     alertLine: '预警线（元）',
     balanceNow: '当前余额',
     save: '保存设置',

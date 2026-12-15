@@ -110,6 +110,13 @@ func NotifyUser(userId int, userEmail string, userSetting dto.UserSetting, data 
 			return nil
 		}
 		return sendBarkNotify(barkURL, data)
+	case dto.NotifyTypeDingtalk:
+		// Twinlo: a DingTalk group robot (administrators only).
+		if userSetting.DingtalkWebhook == "" {
+			common.SysLog(common.LogText("user %d has no dingtalk robot url, skip sending dingtalk", userId))
+			return nil
+		}
+		return sendTwinloDingtalkNotify(userSetting.DingtalkWebhook, userSetting.DingtalkSecret, data)
 	case dto.NotifyTypeGotify:
 		gotifyUrl := userSetting.GotifyUrl
 		gotifyToken := userSetting.GotifyToken

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Bell, Loader2, Mail, Server, Webhook } from 'lucide-react'
+import { Bell, Loader2, Mail, MessageSquare, Server, Webhook } from 'lucide-react'
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -51,6 +51,7 @@ const NOTIFICATION_ICONS: Record<NotifyType, typeof Mail> = {
   webhook: Webhook,
   bark: Bell,
   gotify: Server,
+  dingtalk: MessageSquare,
 }
 
 // ============================================================================
@@ -129,6 +130,10 @@ export function NotificationTab({
   const channelNotifyEnabled =
     settings.channel_notify_enabled ?? role >= ROLE.SUPER_ADMIN
   const tokensOnly = getCurrencyDisplay().meta.kind === 'tokens'
+  // Twinlo: DingTalk is offered to administrators only.
+  const methods = NOTIFICATION_METHODS.filter(
+    (method) => isAdmin || !('adminOnly' in method && method.adminOnly)
+  )
 
   return (
     <div className='space-y-4 sm:space-y-6'>
@@ -155,9 +160,9 @@ export function NotificationTab({
               variant='outline'
               size='lg'
               spacing={2}
-              className='grid w-full grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3'
+              className={`grid w-full grid-cols-2 gap-2 sm:gap-3 ${methods.length > 4 ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}
             >
-              {NOTIFICATION_METHODS.map((method) => {
+              {methods.map((method) => {
                 const Icon = NOTIFICATION_ICONS[method.value]
                 return (
                   <ToggleGroupItem
@@ -312,6 +317,48 @@ export function NotificationTab({
                   >
                     {t('Gotify Documentation')}
                   </a>
+                </p>
+              </div>
+            </>
+          )}
+
+          {/* DingTalk Settings (Twinlo, administrators only) */}
+          {notifyType === 'dingtalk' && isAdmin && (
+            <>
+              <div className='space-y-1.5'>
+                <Label htmlFor='dingtalkWebhook'>{t('DingTalk Robot URL')}</Label>
+                <Input
+                  id='dingtalkWebhook'
+                  type='url'
+                  className='h-9'
+                  value={settings.dingtalk_webhook}
+                  onChange={(e) => updateField('dingtalk_webhook', e.target.value)}
+                  placeholder='https://oapi.dingtalk.com/robot/send?access_token=...'
+                />
+              </div>
+              <div className='space-y-1.5'>
+                <Label htmlFor='dingtalkSecret'>{t('DingTalk Signing Secret')}</Label>
+                <PasswordInput
+                  id='dingtalkSecret'
+                  value={settings.dingtalk_secret}
+                  onChange={(e) => updateField('dingtalk_secret', e.target.value)}
+                  placeholder='SEC...'
+                />
+                <p className='text-muted-foreground text-xs'>
+                  {t('Starts with SEC; leave empty if the robot does not use signing')}
+                </p>
+              </div>
+              <div className='bg-muted/50 rounded-lg border p-3 sm:p-4'>
+                <h5 className='mb-1.5 text-sm font-medium sm:mb-2'>
+                  {t('Setup Instructions')}
+                </h5>
+                <ol className='text-muted-foreground space-y-1 text-xs'>
+                  <li>{t('1. In the DingTalk group, add a custom robot (group settings → robots)')}</li>
+                  <li>{t('2. Choose signing as its security setting and copy the secret')}</li>
+                  <li>{t('3. Paste the robot URL and the secret above')}</li>
+                </ol>
+                <p className='text-muted-foreground mt-3 text-xs'>
+                  {t('Only administrators can choose DingTalk. Every notice for administrators, such as channel notices and the upstream balance alert, is sent there.')}
                 </p>
               </div>
             </>

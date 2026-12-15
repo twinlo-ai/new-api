@@ -1398,6 +1398,8 @@ type UpdateUserSettingRequest struct {
 	GotifyUrl                        string  `json:"gotify_url,omitempty"`
 	GotifyToken                      string  `json:"gotify_token,omitempty"`
 	GotifyPriority                   int     `json:"gotify_priority,omitempty"`
+	DingtalkWebhook                  string  `json:"dingtalk_webhook,omitempty"`
+	DingtalkSecret                   string  `json:"dingtalk_secret,omitempty"`
 	UpstreamModelUpdateNotifyEnabled *bool   `json:"upstream_model_update_notify_enabled,omitempty"`
 	ChannelNotifyEnabled             *bool   `json:"channel_notify_enabled,omitempty"`
 	AcceptUnsetModelRatioModel       bool    `json:"accept_unset_model_ratio_model"`
@@ -1412,7 +1414,7 @@ func UpdateUserSetting(c *gin.Context) {
 	}
 
 	// 验证预警类型
-	if req.QuotaWarningType != dto.NotifyTypeEmail && req.QuotaWarningType != dto.NotifyTypeWebhook && req.QuotaWarningType != dto.NotifyTypeBark && req.QuotaWarningType != dto.NotifyTypeGotify {
+	if req.QuotaWarningType != dto.NotifyTypeEmail && req.QuotaWarningType != dto.NotifyTypeWebhook && req.QuotaWarningType != dto.NotifyTypeBark && req.QuotaWarningType != dto.NotifyTypeGotify && req.QuotaWarningType != dto.NotifyTypeDingtalk {
 		common.ApiErrorT(c, "Invalid warning type")
 		return
 	}
@@ -1491,6 +1493,17 @@ func UpdateUserSetting(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	// Twinlo: DingTalk is for administrators only.
+	if req.QuotaWarningType == dto.NotifyTypeDingtalk {
+		if user.Role < common.RoleAdminUser {
+			common.ApiErrorT(c, "Invalid warning type")
+			return
+		}
+		if msg := service.TwinloDingtalkSettingError(req.DingtalkWebhook, req.DingtalkSecret); msg != "" {
+			common.ApiErrorMsg(c, msg)
+			return
+		}
+	}
 	// 从已保存的设置出发，语言、侧边栏、扣费策略等不由此表单管理的字段保持不变；
 	// 请求未携带的开关也保持原值
 	settings := user.GetSetting()
@@ -1515,7 +1528,11 @@ func UpdateUserSetting(c *gin.Context) {
 	settings.NotificationEmail = ""
 	settings.BarkUrl = ""
 	settings.GotifyUrl, settings.GotifyToken, settings.GotifyPriority = "", "", 0
+	settings.DingtalkWebhook, settings.DingtalkSecret = "", ""
 	switch req.QuotaWarningType {
+	case dto.NotifyTypeDingtalk:
+		settings.DingtalkWebhook = strings.TrimSpace(req.DingtalkWebhook)
+		settings.DingtalkSecret = strings.TrimSpace(req.DingtalkSecret)
 	case dto.NotifyTypeWebhook:
 		settings.WebhookUrl = req.WebhookUrl
 		settings.WebhookSecret = req.WebhookSecret

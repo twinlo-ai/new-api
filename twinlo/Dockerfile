@@ -22,11 +22,11 @@ COPY ./VERSION /build/VERSION
 
 # Lint and type check our front-end files: docker buildx build --target web-check
 FROM web-deps AS web-check
-ARG CHECK_PATHS="src/features/home/twinlo src/features/home/index.tsx src/features/usage-logs/components/columns/twinlo-task-settlement.ts src/features/usage-logs/components/columns/common-logs-columns.tsx src/features/twinlo-upstream src/routes/_authenticated/twinlo-upstream src/features/users/lib/twinlo-discount.ts src/features/users/components/users-mutate-drawer.tsx src/features/users/components/twinlo-model-discounts.tsx src/hooks/use-sidebar-data.ts src/features/pricing/components/twinlo-task-tier-prices.tsx src/features/pricing/lib/twinlo-tier-label.ts src/features/system-settings/security/twinlo-admin-ip-section.tsx src/features/usage-logs/lib/twinlo-model-filter.ts src/features/usage-logs/lib/__tests__/twinlo-model-filter.test.ts src/features/usage-logs/components/common-logs-filter-bar.tsx"
+ARG CHECK_PATHS="src/features/home/twinlo src/features/home/index.tsx src/features/usage-logs/components/columns/twinlo-task-settlement.ts src/features/usage-logs/components/columns/common-logs-columns.tsx src/features/twinlo-upstream src/routes/_authenticated/twinlo-upstream src/features/users/lib/twinlo-discount.ts src/features/users/components/users-mutate-drawer.tsx src/features/users/components/twinlo-model-discounts.tsx src/hooks/use-sidebar-data.ts src/features/pricing/components/twinlo-task-tier-prices.tsx src/features/pricing/lib/twinlo-tier-label.ts src/features/system-settings/security/twinlo-admin-ip-section.tsx src/features/usage-logs/lib/twinlo-model-filter.ts src/features/usage-logs/lib/__tests__/twinlo-model-filter.test.ts src/features/usage-logs/components/common-logs-filter-bar.tsx src/features/profile/components/tabs/notification-tab.tsx src/features/profile/constants.ts src/features/profile/types.ts src/features/profile/lib/user-settings.ts"
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bunx oxlint -c .oxlintrc.json ${CHECK_PATHS} && \
     bunx vitest run src/features/usage-logs/lib/__tests__/twinlo-model-filter.test.ts && \
-    ! (bunx tsc -b 2>&1 | grep -E "features/(home|usage-logs|twinlo-upstream|users)|features/pricing/(components|lib/twinlo)|layout/components|use-sidebar-data|twinlo-upstream")
+    ! (bunx tsc -b 2>&1 | grep -E "features/(home|usage-logs|twinlo-upstream|users|profile)|features/pricing/(components|lib/twinlo)|layout/components|use-sidebar-data|twinlo-upstream")
 
 FROM web-deps AS web
 RUN DISABLE_ESLINT_PLUGIN='true' VITE_REACT_APP_VERSION=$(cat /build/VERSION) bun run build
@@ -50,7 +50,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
       go test -count=1 ./middleware && \
       go test -count=1 ./setting/twinlo_setting && \
       go test -count=1 ./router -run TwinloDocs && \
-      go test -count=1 ./service -run 'TestLogTaskConsumption|TaskBilling|TaskQuota|TestTaskErrorWrapper|UserDiscount' && \
+      go test -count=1 ./service -run 'TestLogTaskConsumption|TaskBilling|TaskQuota|TestTaskErrorWrapper|UserDiscount|TwinloDingtalk' && \
       go test -count=1 ./controller -run 'TwinloUpstream|TwinloHome|TwinloModelDiscounts|TwinloTask|AccountDiscount|TestTasksToDto|TaskLog'; \
     fi
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
