@@ -10,7 +10,7 @@ import (
 )
 
 // twinloTaskDataHidden are fields of the upstream reply customers do not see.
-var twinloTaskDataHidden = []string{"vendor_task_id", "twinlo_oss"}
+var twinloTaskDataHidden = []string{"vendor_task_id", "twinlo_oss", "request_id"}
 
 func twinloUserTaskData(raw json.RawMessage, taskID string) json.RawMessage {
 	if len(raw) == 0 {
@@ -25,6 +25,13 @@ func twinloUserTaskData(raw json.RawMessage, taskID string) json.RawMessage {
 	}
 	if _, ok := data["id"]; ok {
 		data["id"] = taskID
+	}
+	// DashScope (Wan) replies keep the task ids under "output".
+	if output, ok := data["output"].(map[string]any); ok {
+		delete(output, "vendor_task_id")
+		if _, ok := output["task_id"]; ok {
+			output["task_id"] = taskID
+		}
 	}
 	out, err := json.Marshal(data)
 	if err != nil {

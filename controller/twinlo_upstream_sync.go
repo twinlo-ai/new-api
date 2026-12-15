@@ -235,7 +235,47 @@ var (
 	twinloUpstreamTokenTier       = regexp.MustCompile(`^\s*p\s*\*\s*([0-9.]+)\s*\+\s*c\s*\*\s*([0-9.]+)\s*$`)
 	twinloUpstreamChatTerm        = regexp.MustCompile(`\b(p|c|cr|cc|cc1h|cc12h|img|img_cr|img_o|ai|ao|len)(\s*\*\s*)([0-9]+(?:\.[0-9]+)?)`)
 	twinloUpstreamFixed           = regexp.MustCompile(`fixed\(\s*([0-9]+(?:\.[0-9]+)?)\s*\)`)
+	twinloUpstreamParamPlain      = regexp.MustCompile(`param\("([A-Za-z0-9_]+)"\)`)
+	twinloUpstreamSecondTerm      = regexp.MustCompile(`^(per_second|per_input_second|per_output_second)\(\s*([0-9]+(?:\.[0-9]+)?)\s*\)$`)
+	twinloUpstreamZeroTerm        = regexp.MustCompile(`^(p|c)\s*\*\s*0+(?:\.0+)?$`)
 )
+
+// twinloUpstreamSecondFact names the usage fact, and the price column, each
+// per-second price function of upstream reads.
+var twinloUpstreamSecondFact = map[string]string{
+	"per_second":        "seconds",
+	"per_input_second":  "input_seconds",
+	"per_output_second": "output_seconds",
+}
+
+type twinloUpstreamSecondPrice struct {
+	fact  string
+	price float64 // upstream money per second
+}
+
+// twinloUpstreamSecondPrices reads a tier cost priced per second of video,
+// such as "per_input_second(0.3) + per_output_second(0.3)" or
+// "p * 0 + c * 0 + per_second(0.9)". ok is false for any other shape.
+func twinloUpstreamSecondPrices(cost string) (prices []twinloUpstreamSecondPrice, ok bool) {
+	for _, term := range strings.Split(cost, "+") {
+		term = strings.TrimSpace(term)
+		if twinloUpstreamZeroTerm.MatchString(term) {
+			continue
+		}
+		match := twinloUpstreamSecondTerm.FindStringSubmatch(term)
+		if match == nil {
+			return nil, false
+		}
+		value, _ := strconv.ParseFloat(match[2], 64)
+		prices = append(prices, twinloUpstreamSecondPrice{fact: twinloUpstreamSecondFact[match[1]], price: value})
+	}
+	return prices, len(prices) > 0
+}
+
+// twinloUpstreamPricedPerSecond says upstream prices the model per second of video.
+func twinloUpstreamPricedPerSecond(expr string) bool {
+	return strings.Contains(expr, "per_second(") || strings.Contains(expr, "per_input_second(") || strings.Contains(expr, "per_output_second(")
+}
 
 // rewriteTiers replaces the cost argument of every tier("name", cost) call.
 func rewriteTiers(expr string, rewrite func(cost string) (string, error)) (string, error) {
@@ -308,13 +348,21 @@ func convertTwinloUpstreamExpr(expr string, video bool, factor twinloUpstreamPri
 		expr = twinloUpstreamParamVideoTrue.ReplaceAllString(expr, `u("video_input") == "video"`)
 		expr = twinloUpstreamParamVideoFalse.ReplaceAllString(expr, `u("video_input") != "video"`)
 		expr = twinloUpstreamParamBilling.ReplaceAllString(expr, `u("$1")`)
+		// Request parameters such as resolution are usage facts of the plugin.
+		expr = twinloUpstreamParamPlain.ReplaceAllString(expr, `u("$1")`)
 		return rewriteTiers(expr, func(cost string) (string, error) {
-			match := twinloUpstreamTokenTier.FindStringSubmatch(cost)
-			if match == nil {
-				return "", fmt.Errorf("unsupported video tier cost %q", strings.TrimSpace(cost))
+			if match := twinloUpstreamTokenTier.FindStringSubmatch(cost); match != nil {
+				perMillion, _ := strconv.ParseFloat(match[2], 64)
+				return `u("tokens") * ` + formatNumber(roundPrice(perMillion*k)) + ` / 1000000`, nil
 			}
-			perMillion, _ := strconv.ParseFloat(match[2], 64)
-			return `u("tokens") * ` + formatNumber(roundPrice(perMillion*k)) + ` / 1000000`, nil
+			if prices, ok := twinloUpstreamSecondPrices(cost); ok {
+				terms := make([]string, 0, len(prices))
+				for _, price := range prices {
+					terms = append(terms, `u("`+price.fact+`") * `+formatNumber(roundPrice(price.price*k)))
+				}
+				return strings.Join(terms, " + "), nil
+			}
+			return "", fmt.Errorf("unsupported video tier cost %q", strings.TrimSpace(cost))
 		})
 	}
 	return rewriteTiers(expr, func(cost string) (string, error) {
@@ -459,10 +507,15 @@ func runTwinloUpstreamSync(trigger string) (*twinloUpstreamRun, error) {
 func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 	cfg := twinlo_setting.GetTwinloUpstreamSetting()
 	chatChannel := loadTwinloUpstreamChannel(cfg.ChatChannelId)
-	videoChannel := loadTwinloUpstreamChannel(cfg.VideoChannelId)
+	var videoChannels []*model.Channel
+	for _, id := range cfg.VideoChannelIds() {
+		if channel := loadTwinloUpstreamChannel(id); channel != nil {
+			videoChannels = append(videoChannels, channel)
+		}
+	}
 	source := chatChannel
-	if source == nil {
-		source = videoChannel
+	if source == nil && len(videoChannels) > 0 {
+		source = videoChannels[0]
 	}
 	if source == nil {
 		return errors.New("set an upstream chat or video channel first")
@@ -509,14 +562,24 @@ func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 		prices[entry.ModelName] = entry
 	}
 
-	videoPlugin := twinloUpstreamVideoPlugin(videoChannel)
-	videoModels := map[string]bool{}
-	var videoSchema map[string]jsplugin.UsageFieldSchema
-	if videoPlugin != nil {
-		for _, name := range videoPlugin.Meta.Models {
-			videoModels[name] = true
+	// Each video model goes to the first video channel whose plugin serves it.
+	videoServer := map[string]int{} // model -> index into videoChannels
+	videoSchemas := make([]map[string]jsplugin.UsageFieldSchema, len(videoChannels))
+	for i, channel := range videoChannels {
+		plugin := twinloUpstreamVideoPlugin(channel)
+		if plugin == nil {
+			continue
 		}
-		videoSchema = videoPlugin.Meta.UsageSchema
+		videoSchemas[i] = plugin.Meta.UsageSchema
+		for _, name := range plugin.Meta.Models {
+			if _, taken := videoServer[name]; !taken {
+				videoServer[name] = i
+			}
+		}
+	}
+	firstVideoChannelId := 0
+	if len(videoChannels) > 0 {
+		firstVideoChannelId = videoChannels[0].Id
 	}
 
 	status := map[string]string{}
@@ -530,8 +593,8 @@ func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 		}
 	}
 	videoOffered := map[string]bool{}
-	if videoChannel != nil {
-		for _, name := range videoChannel.GetModels() {
+	for _, channel := range videoChannels {
+		for _, name := range channel.GetModels() {
 			videoOffered[name] = true
 		}
 	}
@@ -545,10 +608,17 @@ func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 
 	availableSet := map[string]bool{}
 	var chatListed, videoListed []string
+	videoListedBy := make([][]string, len(videoChannels))
 	for _, name := range available {
 		availableSet[name] = true
 		entry, priced := prices[name]
-		video := videoModels[name] || strings.Contains(entry.BillingExpr, "_billing.") || strings.Contains(strings.ToLower(name), "seedance")
+		server, served := videoServer[name]
+		video := served || strings.Contains(entry.BillingExpr, "_billing.") || strings.Contains(strings.ToLower(name), "seedance") ||
+			twinloUpstreamPricedPerSecond(entry.BillingExpr)
+		var videoSchema map[string]jsplugin.UsageFieldSchema
+		if served {
+			videoSchema = videoSchemas[server]
+		}
 		item := twinloUpstreamModel{Name: name, Kind: "chat", Available: true}
 		multiplier, own := twinloUpstreamMultiplier(cfg, name)
 		item.Multiplier, item.OwnMultiplier = multiplier, own
@@ -558,8 +628,11 @@ func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 		}
 		if video {
 			item.Kind = "video"
-			item.Supported = videoModels[name] && videoChannel != nil
-			item.ChannelId = cfg.VideoChannelId
+			item.Supported = served
+			item.ChannelId = firstVideoChannelId
+			if served {
+				item.ChannelId = videoChannels[server].Id
+			}
 			if !item.Supported {
 				item.Problem = "the video plugin does not serve this model"
 			}
@@ -614,6 +687,7 @@ func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 		if item.Status == twinloUpstreamStatusListed && item.Supported && item.Problem == "" {
 			if video {
 				videoListed = append(videoListed, name)
+				videoListedBy[server] = append(videoListedBy[server], name)
 			} else {
 				chatListed = append(chatListed, name)
 			}
@@ -655,10 +729,17 @@ func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 		return err
 	}
 
-	for _, pair := range []struct {
+	pairs := []struct {
 		channel *model.Channel
 		models  []string
-	}{{chatChannel, chatListed}, {videoChannel, videoListed}} {
+	}{{chatChannel, chatListed}}
+	for i, channel := range videoChannels {
+		pairs = append(pairs, struct {
+			channel *model.Channel
+			models  []string
+		}{channel, videoListedBy[i]})
+	}
+	for _, pair := range pairs {
 		if pair.channel == nil {
 			continue
 		}
@@ -801,16 +882,17 @@ func GetTwinloUpstreamSync(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"data": gin.H{
-			"enabled":          cfg.Enabled,
-			"chat_channel_id":  cfg.ChatChannelId,
-			"video_channel_id": cfg.VideoChannelId,
-			"usd_rate":         cfg.UsdRate,
-			"price_multiplier": cfg.PriceMultiplier,
-			"interval_minutes": cfg.IntervalMinutes,
-			"upstream_user_id": cfg.UpstreamUserId,
-			"access_token_set": strings.TrimSpace(cfg.AccessTokenSecret) != "",
-			"balance_alert":    cfg.BalanceAlert,
-			"runs":             runs,
+			"enabled":                cfg.Enabled,
+			"chat_channel_id":        cfg.ChatChannelId,
+			"video_channel_id":       cfg.VideoChannelId,
+			"more_video_channel_ids": cfg.MoreVideoChannelIds,
+			"usd_rate":               cfg.UsdRate,
+			"price_multiplier":       cfg.PriceMultiplier,
+			"interval_minutes":       cfg.IntervalMinutes,
+			"upstream_user_id":       cfg.UpstreamUserId,
+			"access_token_set":       strings.TrimSpace(cfg.AccessTokenSecret) != "",
+			"balance_alert":          cfg.BalanceAlert,
+			"runs":                   runs,
 		},
 	})
 }

@@ -52,6 +52,41 @@ func TestConvertTwinloUpstreamRejectsUnknownVideoTier(t *testing.T) {
 	assert.True(t, strings.Contains(err.Error(), "unsupported video tier"))
 }
 
+func TestConvertTwinloUpstreamPerSecondExpr(t *testing.T) {
+	upstream := "param(\"resolution\") == \"480P\"\n? tier(\"480P\", per_input_second(0.27) + per_output_second(0.45))\n: tier(\"720P\", p * 0 + c * 0 + per_second(0.9))"
+	got, err := convertTwinloUpstreamExpr(upstream, true, testTwinloUpstreamFactor)
+	require.NoError(t, err)
+	assert.Equal(t, "u(\"resolution\") == \"480P\"\n? tier(\"480P\", u(\"input_seconds\") * 0.0375 + u(\"output_seconds\") * 0.0625)\n: tier(\"720P\", u(\"seconds\") * 0.125)", got)
+	_, err = billingexpr.CompileFromCache(got)
+	require.NoError(t, err)
+	schema := map[string]jsplugin.UsageFieldSchema{"input_seconds": {}, "output_seconds": {}, "seconds": {}, "resolution": {}}
+	assert.True(t, billing_setting.TaskExprCompatible(got, schema))
+	unknown, err := billingexpr.TwinloUnknownNames(got)
+	require.NoError(t, err)
+	assert.Empty(t, unknown)
+	assert.True(t, twinloUpstreamPricedPerSecond(upstream))
+
+	_, err = convertTwinloUpstreamExpr(`tier("x", per_input_second(0.3) + p * 2)`, true, testTwinloUpstreamFactor)
+	require.Error(t, err)
+}
+
+func TestTwinloUpstreamPriceLinesPerSecond(t *testing.T) {
+	entry := twinloUpstreamPricingEntry{
+		BillingMode: billing_setting.BillingModeTieredExpr,
+		BillingExpr: `param("resolution") == "480P" ? tier("480P", per_input_second(0.27) + per_output_second(0.45)) : tier("720P", per_input_second(0.54) + per_output_second(0.9))`,
+	}
+	lines, _ := twinloUpstreamPriceLines(entry, true, testTwinloUpstreamFactor)
+	require.Len(t, lines, 4)
+	assert.Equal(t, twinloUpstreamPriceLine{Row: "480P", Column: "input_seconds", Upstream: 0.27, Ours: 0.0375}, lines[0])
+	assert.Equal(t, twinloUpstreamPriceLine{Row: "720P", Column: "output_seconds", Upstream: 0.9, Ours: 0.125}, lines[3])
+}
+
+func TestTwinloUpstreamVideoChannelIds(t *testing.T) {
+	cfg := twinlo_setting.TwinloUpstreamSetting{VideoChannelId: 3, MoreVideoChannelIds: " 4, 3,x,0, 5"}
+	assert.Equal(t, []int{3, 4, 5}, cfg.VideoChannelIds())
+	assert.Empty(t, (&twinlo_setting.TwinloUpstreamSetting{}).VideoChannelIds())
+}
+
 func TestTwinloUpstreamUnknownPriceFunctions(t *testing.T) {
 	// upstream's per-second video price: it compiles, but billing cannot run it
 	upstream := `param("resolution") == "480P" ? tier("480P", per_input_second(0.30) + per_output_second(0.30)) : tier("720P", per_input_second(0.60) + per_output_second(0.60))`

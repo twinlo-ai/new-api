@@ -91,6 +91,17 @@ func twinloUpstreamPriceLines(entry twinloUpstreamPricingEntry, video bool, fact
 	var lines []twinloUpstreamPriceLine
 	for i, cost := range costs {
 		if video {
+			if prices, ok := twinloUpstreamSecondPrices(cost); ok {
+				// Priced per second: the tier names the resolution.
+				row := ""
+				if len(names) > 1 {
+					row = names[i]
+				}
+				for _, price := range prices {
+					lines = append(lines, line(row, price.fact, price.price))
+				}
+				continue
+			}
 			match := twinloUpstreamTokenTier.FindStringSubmatch(cost)
 			if match == nil {
 				return nil, nil

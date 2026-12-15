@@ -54,6 +54,7 @@ export interface UpstreamState {
   enabled: boolean
   chat_channel_id: number
   video_channel_id: number
+  more_video_channel_ids?: string
   usd_rate: number
   price_multiplier: number
   interval_minutes: number

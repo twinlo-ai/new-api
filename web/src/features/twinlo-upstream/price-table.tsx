@@ -49,6 +49,9 @@ const COLUMN: Record<Lang, Record<string, string>> = {
     tokens: '无参考视频',
     video_tokens: '有参考视频',
     request: '每次调用',
+    seconds: '每秒',
+    input_seconds: '参考视频（每秒）',
+    output_seconds: '生成视频（每秒）',
   },
   en: {
     input: 'Input',
@@ -60,6 +63,9 @@ const COLUMN: Record<Lang, Record<string, string>> = {
     tokens: 'No reference video',
     video_tokens: 'With reference video',
     request: 'Per request',
+    seconds: 'Per second',
+    input_seconds: 'Reference video (per second)',
+    output_seconds: 'Generated video (per second)',
   },
 }
 
@@ -72,6 +78,9 @@ const ORDER = [
   'cache_write_12h',
   'tokens',
   'video_tokens',
+  'seconds',
+  'input_seconds',
+  'output_seconds',
   'request',
 ]
 
@@ -94,7 +103,7 @@ function rowLabel(row: string, video: boolean, lang: Lang): string {
 const RESOLUTION_ORDER = ['', '480p_720p', '480p', '720p', '1080p', '2k', '4k']
 
 function rowRank(row: string): number {
-  const index = RESOLUTION_ORDER.indexOf(row)
+  const index = RESOLUTION_ORDER.indexOf(row.toLowerCase())
   return index < 0 ? RESOLUTION_ORDER.length : index
 }
 

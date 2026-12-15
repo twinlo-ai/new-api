@@ -96,3 +96,6 @@ export function problemText(problem: string, lang: Lang): string {
   }
   return problem
 }
+
+// Price columns charged per second of video rather than per 1M tokens.
+export const PER_SECOND_COLUMNS = ['seconds', 'input_seconds', 'output_seconds']

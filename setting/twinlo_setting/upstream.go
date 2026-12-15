@@ -1,17 +1,25 @@
 // Package twinlo_setting holds Twinlo-only settings.
 package twinlo_setting
 
-import "github.com/QuantumNous/new-api/setting/config"
+import (
+	"strconv"
+	"strings"
+
+	"github.com/QuantumNous/new-api/setting/config"
+)
 
 // TwinloUpstreamSetting drives the upstream model and price sync.
 // DB keys: twinlo_upstream.<json field>.
 type TwinloUpstreamSetting struct {
-	Enabled         bool    `json:"enabled"`
-	ChatChannelId   int     `json:"chat_channel_id"`  // upstream channel serving chat models
-	VideoChannelId  int     `json:"video_channel_id"` // task plugin channel serving video models
-	UsdRate         float64 `json:"usd_rate"`         // CNY per USD
-	PriceMultiplier float64 `json:"price_multiplier"` // applied on top of the upstream list price
-	IntervalMinutes int     `json:"interval_minutes"`
+	Enabled        bool `json:"enabled"`
+	ChatChannelId  int  `json:"chat_channel_id"`  // upstream channel serving chat models
+	VideoChannelId int  `json:"video_channel_id"` // task plugin channel serving video models
+	// More task plugin channels, comma-separated, each serving the video
+	// models its plugin declares (e.g. one per vendor API).
+	MoreVideoChannelIds string  `json:"more_video_channel_ids"`
+	UsdRate             float64 `json:"usd_rate"`         // CNY per USD
+	PriceMultiplier     float64 `json:"price_multiplier"` // applied on top of the upstream list price
+	IntervalMinutes     int     `json:"interval_minutes"`
 	// Per model: "listed" (offered to customers), "pending" (synced, not
 	// offered yet) or "hidden" (never offered).
 	ModelStatus map[string]string `json:"model_status"`
@@ -47,4 +55,24 @@ func init() {
 // GetTwinloUpstreamSetting returns the live setting; callers must not mutate it.
 func GetTwinloUpstreamSetting() *TwinloUpstreamSetting {
 	return &twinloUpstreamSetting
+}
+
+// VideoChannelIds lists the video channels: VideoChannelId first, then the
+// others, without duplicates or invalid ids.
+func (s *TwinloUpstreamSetting) VideoChannelIds() []int {
+	var ids []int
+	seen := map[int]bool{}
+	add := func(id int) {
+		if id > 0 && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	add(s.VideoChannelId)
+	for _, part := range strings.Split(s.MoreVideoChannelIds, ",") {
+		if id, err := strconv.Atoi(strings.TrimSpace(part)); err == nil {
+			add(id)
+		}
+	}
+	return ids
 }

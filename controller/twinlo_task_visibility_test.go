@@ -29,3 +29,22 @@ func TestTwinloTaskLogHidesUpstreamIdsFromCustomers(t *testing.T) {
 	require.Contains(t, string(adminView.Data), "cgt-upstream")
 	require.Contains(t, string(adminView.Data), "twinlo_oss")
 }
+
+func TestTwinloTaskLogHidesDashScopeIdsFromCustomers(t *testing.T) {
+	task := &model.Task{
+		TaskID: "task_ours",
+		Status: model.TaskStatusSuccess,
+		Data:   json.RawMessage(`{"output":{"task_id":"task_upstream","vendor_task_id":"02285b3d","task_status":"SUCCEEDED"},"request_id":"688744ee","usage":{"output_video_duration":2}}`),
+	}
+
+	userView := tasksToDto([]*model.Task{task}, false, common.RoleCommonUser)[0]
+	text := string(userView.Data)
+	require.Contains(t, text, `"task_id":"task_ours"`)
+	require.NotContains(t, text, "task_upstream")
+	require.NotContains(t, text, "02285b3d")
+	require.NotContains(t, text, "688744ee")
+	require.Contains(t, text, "output_video_duration")
+
+	adminView := tasksToDto([]*model.Task{task}, false, common.RoleAdminUser)[0]
+	require.Contains(t, string(adminView.Data), "task_upstream")
+}

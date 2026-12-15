@@ -30,10 +30,10 @@ import type { UpstreamRun, UpstreamState } from './types'
 const TEXT = {
   zh: {
     sync: '渠道与同步',
-    syncHint: '上游的地址和密钥在这两个渠道里配置，同步时从渠道读取。',
+    syncHint: '上游的地址和密钥在这些渠道里配置，同步时从渠道读取。每个视频模型归到声明它的插件所在的渠道。',
     enabled: '自动同步',
     chatChannel: '文本模型渠道 ID',
-    videoChannel: '视频模型渠道 ID',
+    videoChannel: '视频模型渠道 ID（多个用逗号隔开）',
     interval: '间隔（分钟）',
     pricing: '价格换算',
     pricingHint: '我们的价格 = 上游原价 ÷ 汇率 × 系数。单个模型可以在模型列表里设自己的系数。',
@@ -57,10 +57,10 @@ const TEXT = {
   },
   en: {
     sync: 'Channels and sync',
-    syncHint: 'Upstream address and key live in these channels; the sync reads them from there.',
+    syncHint: 'Upstream address and key live in these channels; the sync reads them from there. Each video model goes to the channel whose plugin declares it.',
     enabled: 'Automatic sync',
     chatChannel: 'Chat channel ID',
-    videoChannel: 'Video channel ID',
+    videoChannel: 'Video channel IDs (comma-separated)',
     interval: 'Interval (minutes)',
     pricing: 'Price conversion',
     pricingHint: 'Our price = upstream list price ÷ rate × multiplier. A model can take its own multiplier in the model list.',
@@ -130,7 +130,9 @@ export function SettingsPanel(props: {
     setForm({
       enabled: state.enabled,
       chat_channel_id: String(state.chat_channel_id || ''),
-      video_channel_id: String(state.video_channel_id || ''),
+      video_channel_id: [state.video_channel_id || '', state.more_video_channel_ids || '']
+        .filter(Boolean)
+        .join(', '),
       interval_minutes: String(state.interval_minutes || ''),
       usd_rate: String(state.usd_rate || ''),
       price_multiplier: String(state.price_multiplier || ''),
@@ -142,10 +144,16 @@ export function SettingsPanel(props: {
 
   const save = useMutation({
     mutationFn: async () => {
+      // The first video channel, then the others.
+      const videoIds = form.video_channel_id
+        .split(/[,，\s]+/)
+        .map((id) => Number.parseInt(id, 10))
+        .filter((id) => id > 0)
       const values: Record<string, string> = {
         'twinlo_upstream.enabled': String(form.enabled),
         'twinlo_upstream.chat_channel_id': form.chat_channel_id || '0',
-        'twinlo_upstream.video_channel_id': form.video_channel_id || '0',
+        'twinlo_upstream.video_channel_id': String(videoIds[0] ?? 0),
+        'twinlo_upstream.more_video_channel_ids': videoIds.slice(1).join(','),
         'twinlo_upstream.interval_minutes': form.interval_minutes || '60',
         'twinlo_upstream.usd_rate': form.usd_rate || '7.2',
         'twinlo_upstream.price_multiplier': form.price_multiplier || '1',

@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { MultiplierInput, PerSecondTable, PriceTable, RawPrice } from './price-table'
-import { type Lang, problemText } from './price-text'
+import { type Lang, PER_SECOND_COLUMNS, problemText } from './price-text'
 import type { PageText } from './text'
 import { type UpstreamModel, marginOf, statusOf } from './types'
 
@@ -40,6 +40,10 @@ const STATUS_CLASS: Record<string, string> = {
   pending: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
   hidden: 'bg-muted text-muted-foreground',
   gone: 'bg-destructive/10 text-destructive',
+}
+
+function perSecond(lines: { column: string }[]): boolean {
+  return lines.length > 0 && lines.every((line) => PER_SECOND_COLUMNS.includes(line.column))
 }
 
 // The one-line price of a model: its lowest price, or input and output.
@@ -83,12 +87,13 @@ function PriceSummary(props: { model: UpstreamModel; symbol: string; text: PageT
   }
   const lowest = lines.reduce((a, b) => (b.ours < a.ours ? b : a))
   const cheapestCost = Math.min(...lines.map((line) => line.upstream))
+  const unit = perSecond(lines) ? text.perSecond : text.perMillion
   return (
     <div className='text-xs'>
       <div>
         <span className='text-muted-foreground'>{text.fromPrice} </span>
         <span className='font-mono text-sm font-semibold'>{money(lowest.ours, '$')}</span>
-        <span className='text-muted-foreground'> {text.perMillion}</span>
+        <span className='text-muted-foreground'> {unit}</span>
       </div>
       {discount ? (
         <div className='text-amber-600 dark:text-amber-400'>
@@ -218,7 +223,9 @@ export function ModelRow(props: {
       {open && (
         <div className='grid gap-6 border-t px-4 py-4 md:grid-cols-2'>
           <div className='space-y-2'>
-            <div className='text-muted-foreground text-xs'>{text.priceDetail}</div>
+            <div className='text-muted-foreground text-xs'>
+              {perSecond(model.prices ?? []) ? text.priceDetailPerSecond : text.priceDetail}
+            </div>
             <PriceTable
               lines={model.prices}
               peaks={model.peak_hours}
