@@ -261,7 +261,7 @@ print(reply.choices[0].message.content)</code></pre>
   <tr><td><code>input.media</code></td><td>array</td><td>参考素材，见「参考素材」。</td></tr>
   <tr><td><code>parameters.resolution</code></td><td>string</td><td><code>480P</code> / <code>720P</code> / <code>1080P</code>。<b>不传默认 1080P</b>，价格最高，建议明确指定。</td></tr>
   <tr><td><code>parameters.ratio</code></td><td>string</td><td><code>16:9</code>、<code>9:16</code>、<code>1:1</code>、<code>4:3</code>、<code>3:4</code>、<code>21:9</code> 或 <code>adaptive</code>（默认，由模型决定）。</td></tr>
-  <tr><td><code>parameters.duration</code></td><td>integer</td><td>视频时长（秒），2–30，默认 5；传 <code>-1</code> 由模型按内容决定时长（最长 30 秒）。</td></tr>
+  <tr><td><code>parameters.duration</code></td><td>integer</td><td>视频时长（秒），2–45，默认 5；传 <code>-1</code> 由模型按内容决定时长（最长 45 秒）。</td></tr>
   <tr><td><code>parameters.prompt_extend</code></td><td>boolean</td><td>是否自动扩写提示词，默认 <code>true</code>。想严格按你的提示词生成时设为 <code>false</code>。</td></tr>
   <tr><td><code>parameters.watermark</code></td><td>boolean</td><td>是否带水印。</td></tr>
   <tr><td><code>parameters.seed</code></td><td>integer</td><td>随机种子，-1 到 2147483647。</td></tr>
@@ -326,13 +326,13 @@ print(reply.choices[0].message.content)</code></pre>
 <h3 id="wan-billing">计费方式</h3>
 <p>万相按<b>秒</b>计费，每秒单价按分辨率区分，见模型广场：</p>
 <pre><code>费用 = 生成视频秒数 × 生成视频单价 + 参考视频秒数 × 参考视频单价</code></pre>
-<p><code>happywan</code> 两种单价相同；<code>happywan-prime</code> 生成视频更贵、参考视频更便宜。提交时先按时长预扣：生成视频按你传的 <code>duration</code>（传 <code>-1</code> 按 30 秒），带参考视频时参考视频按上限 15 秒；任务完成后按 <code>usage</code> 里的实际秒数多退少补，失败全额退回。</p>
+<p><code>happywan</code> 两种单价相同；<code>happywan-prime</code> 生成视频更贵、参考视频更便宜。提交时先按时长预扣：生成视频按你传的 <code>duration</code>（传 <code>-1</code> 按 45 秒），带参考视频时参考视频按上限 15 秒；任务完成后按 <code>usage</code> 里的实际秒数多退少补，失败全额退回。</p>
 
 <h2 id="errors">错误码</h2>
 <p>文本接口的错误格式与 OpenAI 一致；Seedance 视频接口的错误格式为：</p>
 <pre><code>{ "error": { "code": "InvalidParameter", "message": "..." } }</code></pre>
 <p>万相视频接口与百炼一致，没有外层的 <code>error</code>：</p>
-<pre><code>{ "code": "InvalidParameter", "message": "happywan duration must be -1 or an integer between 2 and 30" }</code></pre>
+<pre><code>{ "code": "InvalidParameter", "message": "happywan duration must be -1 or an integer between 2 and 45" }</code></pre>
 <table>
   <tr><th>HTTP 状态码</th><th>含义</th><th>怎么处理</th></tr>
   <tr><td>400</td><td>参数错误（如分辨率或时长超出模型范围、素材格式不对）</td><td>按 <code>message</code> 修改请求，不要重试</td></tr>
@@ -525,7 +525,7 @@ print(reply.choices[0].message.content)</code></pre>
   <tr><td><code>input.media</code></td><td>array</td><td>Reference media, see Reference media.</td></tr>
   <tr><td><code>parameters.resolution</code></td><td>string</td><td><code>480P</code> / <code>720P</code> / <code>1080P</code>. <b>Defaults to 1080P</b>, the most expensive; set it explicitly.</td></tr>
   <tr><td><code>parameters.ratio</code></td><td>string</td><td><code>16:9</code>, <code>9:16</code>, <code>1:1</code>, <code>4:3</code>, <code>3:4</code>, <code>21:9</code> or <code>adaptive</code> (default, chosen by the model).</td></tr>
-  <tr><td><code>parameters.duration</code></td><td>integer</td><td>Length in seconds, 2–30, default 5; <code>-1</code> lets the model choose (up to 30 s).</td></tr>
+  <tr><td><code>parameters.duration</code></td><td>integer</td><td>Length in seconds, 2–45, default 5; <code>-1</code> lets the model choose (up to 45 s).</td></tr>
   <tr><td><code>parameters.prompt_extend</code></td><td>boolean</td><td>Rewrite the prompt for richer detail, default <code>true</code>; set <code>false</code> to follow your prompt strictly.</td></tr>
   <tr><td><code>parameters.watermark</code></td><td>boolean</td><td>Add a watermark.</td></tr>
   <tr><td><code>parameters.seed</code></td><td>integer</td><td>Random seed, -1 to 2147483647.</td></tr>
@@ -590,13 +590,13 @@ print(reply.choices[0].message.content)</code></pre>
 <h3 id="wan-billing-en">Billing</h3>
 <p>Wan is billed <b>per second</b>, at per-second prices by resolution shown in Model Square:</p>
 <pre><code>cost = generated seconds × generated price + reference video seconds × reference price</code></pre>
-<p>For <code>happywan</code> the two prices are equal; <code>happywan-prime</code> charges more for generated video and less for reference video. A hold is taken when you submit: the generated part at your <code>duration</code> (30 s for <code>-1</code>), and with reference videos 15 s of reference; when the task finishes, the actual seconds in <code>usage</code> settle it, and failed tasks are refunded in full.</p>
+<p>For <code>happywan</code> the two prices are equal; <code>happywan-prime</code> charges more for generated video and less for reference video. A hold is taken when you submit: the generated part at your <code>duration</code> (45 s for <code>-1</code>), and with reference videos 15 s of reference; when the task finishes, the actual seconds in <code>usage</code> settle it, and failed tasks are refunded in full.</p>
 
 <h2 id="errors-en">Errors</h2>
 <p>Chat errors follow the OpenAI format; Seedance video errors look like:</p>
 <pre><code>{ "error": { "code": "InvalidParameter", "message": "..." } }</code></pre>
 <p>Wan video errors follow DashScope, without the outer <code>error</code>:</p>
-<pre><code>{ "code": "InvalidParameter", "message": "happywan duration must be -1 or an integer between 2 and 30" }</code></pre>
+<pre><code>{ "code": "InvalidParameter", "message": "happywan duration must be -1 or an integer between 2 and 45" }</code></pre>
 <table>
   <tr><th>HTTP status</th><th>Meaning</th><th>What to do</th></tr>
   <tr><td>400</td><td>Invalid request (resolution or length outside the model's range, unsupported media)</td><td>Fix the request as <code>message</code> says; do not retry</td></tr>
