@@ -40,6 +40,7 @@ export const PAGE_TEXT = {
     kpiMargin: '毛利最低',
     marginUnknown: '填上游账号后显示',
     tabModels: '模型',
+    tabBill: '上游账单',
     tabRuns: '同步日志',
     tabSettings: '设置',
     filters: {
@@ -101,6 +102,7 @@ export const PAGE_TEXT = {
     kpiMargin: 'Lowest margin',
     marginUnknown: 'Shown once the upstream account is set',
     tabModels: 'Models',
+    tabBill: 'Upstream bill',
     tabRuns: 'Sync log',
     tabSettings: 'Settings',
     filters: {

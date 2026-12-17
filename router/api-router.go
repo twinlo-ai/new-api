@@ -219,6 +219,9 @@ func SetApiRouter(router *gin.Engine) {
 			twinloUpstreamRoute.POST("/sync", controller.RunTwinloUpstreamSync)
 			twinloUpstreamRoute.POST("/model_status", controller.SetTwinloUpstreamModelStatus)
 			twinloUpstreamRoute.POST("/model_multiplier", controller.SetTwinloUpstreamModelMultiplier)
+			twinloUpstreamRoute.GET("/bill", controller.GetTwinloUpstreamBill)
+			twinloUpstreamRoute.GET("/bill/logs", controller.GetTwinloUpstreamBillLogs)
+			twinloUpstreamRoute.POST("/bill/sync", controller.SyncTwinloUpstreamBill)
 		}
 		optionRoute := apiRouter.Group("/option")
 		optionRoute.Use(middleware.RootAuth())

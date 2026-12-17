@@ -25,7 +25,7 @@ FROM web-deps AS web-check
 ARG CHECK_PATHS="src/features/home/twinlo src/features/home/index.tsx src/features/usage-logs/components/columns/twinlo-task-settlement.ts src/features/usage-logs/components/columns/common-logs-columns.tsx src/features/twinlo-upstream src/routes/_authenticated/twinlo-upstream src/features/users/lib/twinlo-discount.ts src/features/users/components/users-mutate-drawer.tsx src/features/users/components/twinlo-model-discounts.tsx src/hooks/use-sidebar-data.ts src/features/pricing/components/twinlo-task-tier-prices.tsx src/features/pricing/lib/twinlo-tier-label.ts src/features/system-settings/security/twinlo-admin-ip-section.tsx src/features/usage-logs/lib/twinlo-model-filter.ts src/features/usage-logs/lib/__tests__/twinlo-model-filter.test.ts src/features/usage-logs/components/common-logs-filter-bar.tsx src/features/profile/components/tabs/notification-tab.tsx src/features/profile/constants.ts src/features/profile/types.ts src/features/profile/lib/user-settings.ts"
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bunx oxlint -c .oxlintrc.json ${CHECK_PATHS} && \
-    bunx vitest run src/features/usage-logs/lib/__tests__/twinlo-model-filter.test.ts && \
+    bunx vitest run src/features/usage-logs/lib/__tests__/twinlo-model-filter.test.ts src/features/twinlo-upstream/__tests__/bill-data.test.ts && \
     ! (bunx tsc -b 2>&1 | grep -E "features/(home|usage-logs|twinlo-upstream|users|profile)|features/pricing/(components|lib/twinlo)|layout/components|use-sidebar-data|twinlo-upstream")
 
 FROM web-deps AS web
@@ -46,7 +46,7 @@ COPY --from=web /build/web/dist ./web/dist
 ARG SKIP_TESTS=0
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     if [ "$SKIP_TESTS" != "1" ]; then \
-      go test -count=1 ./model -run 'TestUpstreamRequestIdIsAdminOnly|TestTaskPluginLogVisibilityIsRoleSeparated|TestFormatUserLogs' && \
+      go test -count=1 ./model -run 'TestUpstreamRequestIdIsAdminOnly|TestTaskPluginLogVisibilityIsRoleSeparated|TestFormatUserLogs|TwinloUpstreamLogs' && \
       go test -count=1 ./middleware && \
       go test -count=1 ./setting/twinlo_setting && \
       go test -count=1 ./router -run TwinloDocs && \

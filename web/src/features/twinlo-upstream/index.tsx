@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
+import { BillPanel } from './bill-panel'
 import { ModelRow } from './model-row'
 import { Overview } from './overview'
 import { SettingsPanel } from './settings-panel'
@@ -112,6 +113,7 @@ export function TwinloUpstream() {
               <TabsTrigger value='models'>
                 {text.tabModels}（{models.length}）
               </TabsTrigger>
+              <TabsTrigger value='bill'>{text.tabBill}</TabsTrigger>
               <TabsTrigger value='runs'>{text.tabRuns}</TabsTrigger>
               <TabsTrigger value='settings'>{text.tabSettings}</TabsTrigger>
             </TabsList>
@@ -152,6 +154,7 @@ export function TwinloUpstream() {
                     key={model.name}
                     model={model}
                     symbol={symbol}
+                    cnyRate={symbol === '¥' ? data?.usd_rate : undefined}
                     lang={lang}
                     text={text}
                     globalMultiplier={data?.price_multiplier || 1}
@@ -163,6 +166,10 @@ export function TwinloUpstream() {
                   />
                 ))}
               </div>
+            </TabsContent>
+
+            <TabsContent value='bill'>
+              <BillPanel lang={lang} />
             </TabsContent>
 
             <TabsContent value='runs' className='space-y-2'>

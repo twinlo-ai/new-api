@@ -23,7 +23,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
-import { MultiplierInput, PerSecondTable, PriceTable, RawPrice } from './price-table'
+import { InYuan, MultiplierInput, PerSecondTable, PriceTable, RawPrice } from './price-table'
 import { type Lang, PER_SECOND_COLUMNS, problemText } from './price-text'
 import type { PageText } from './text'
 import { type UpstreamModel, marginOf, statusOf } from './types'
@@ -47,8 +47,8 @@ function perSecond(lines: { column: string }[]): boolean {
 }
 
 // The one-line price of a model: its lowest price, or input and output.
-function PriceSummary(props: { model: UpstreamModel; symbol: string; text: PageText }) {
-  const { model, symbol, text } = props
+function PriceSummary(props: { model: UpstreamModel; symbol: string; text: PageText; cnyRate?: number }) {
+  const { model, symbol, text, cnyRate } = props
   const lines = model.prices ?? []
   const discount = model.upstream_discount
   if (lines.length === 0) return <span className='text-muted-foreground text-xs'>—</span>
@@ -61,10 +61,12 @@ function PriceSummary(props: { model: UpstreamModel; symbol: string; text: PageT
         <div>
           <span className='text-muted-foreground'>{text.input} </span>
           <span className='font-mono text-sm font-semibold'>{money(input.ours, '$')}</span>
+          <InYuan usd={input.ours} rate={cnyRate} />
           {output && (
             <>
               <span className='text-muted-foreground'> · {text.output} </span>
               <span className='font-mono text-sm font-semibold'>{money(output.ours, '$')}</span>
+              <InYuan usd={output.ours} rate={cnyRate} />
             </>
           )}
         </div>
@@ -82,6 +84,7 @@ function PriceSummary(props: { model: UpstreamModel; symbol: string; text: PageT
       <div className='text-xs'>
         <span className='font-mono text-sm font-semibold'>{money(request.ours, '$')}</span>
         <span className='text-muted-foreground'> {text.perRequest}</span>
+        <InYuan usd={request.ours} rate={cnyRate} />
       </div>
     )
   }
@@ -94,6 +97,7 @@ function PriceSummary(props: { model: UpstreamModel; symbol: string; text: PageT
         <span className='text-muted-foreground'>{text.fromPrice} </span>
         <span className='font-mono text-sm font-semibold'>{money(lowest.ours, '$')}</span>
         <span className='text-muted-foreground'> {unit}</span>
+        <InYuan usd={lowest.ours} rate={cnyRate} />
       </div>
       {discount ? (
         <div className='text-amber-600 dark:text-amber-400'>
@@ -129,6 +133,8 @@ function MarginSummary(props: { model: UpstreamModel; text: PageText }) {
 export function ModelRow(props: {
   model: UpstreamModel
   symbol: string
+  // CNY per USD: our USD prices are also shown in yuan.
+  cnyRate?: number
   lang: Lang
   text: PageText
   globalMultiplier: number
@@ -175,7 +181,7 @@ export function ModelRow(props: {
             </div>
           )}
         </div>
-        <PriceSummary model={model} symbol={props.symbol} text={text} />
+        <PriceSummary model={model} symbol={props.symbol} text={text} cnyRate={props.cnyRate} />
         <MarginSummary model={model} text={text} />
         <div onClick={stop} onKeyDown={stop} role='presentation'>
           {model.available && (
@@ -233,6 +239,7 @@ export function ModelRow(props: {
               upstreamSymbol={props.symbol}
               lang={props.lang}
               discount={model.upstream_discount}
+              cnyRate={props.cnyRate}
             />
             <RawPrice upstream={model.upstream_price} ours={model.our_price} lang={props.lang} />
           </div>
@@ -241,6 +248,7 @@ export function ModelRow(props: {
               lines={model.prices}
               discount={model.upstream_discount}
               upstreamSymbol={props.symbol}
+              cnyRate={props.cnyRate}
               lang={props.lang}
             />
           )}

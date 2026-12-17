@@ -376,6 +376,7 @@ func migrateDB() error {
 		&CasbinRule{},
 		&AuthzRole{},
 		&UserAccessToken{},
+		&TwinloUpstreamLog{}, // Twinlo
 	)
 	if err != nil {
 		return err

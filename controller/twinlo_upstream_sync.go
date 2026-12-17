@@ -872,6 +872,7 @@ func (twinloUpstreamSyncHandler) Run(ctx context.Context, task *model.SystemTask
 // RegisterTwinloSystemTasks adds Twinlo's scheduled jobs to the system task runner.
 func RegisterTwinloSystemTasks() {
 	service.RegisterSystemTaskHandler(twinloUpstreamSyncHandler{})
+	registerTwinloUpstreamBillTask()
 }
 
 // GetTwinloUpstreamSync returns the settings, the newest model table and the runs.

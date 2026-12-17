@@ -37,6 +37,10 @@ type TwinloUpstreamSetting struct {
 	BalanceAlertedAt int64   `json:"balance_alerted_at"`
 	// JSON: the most recent runs, newest first.
 	Runs string `json:"runs"`
+	// The upstream bill (our account's logs on upstream): when it was last
+	// copied, and why the last copy failed ("" when it worked).
+	BillSyncedAt int64  `json:"bill_synced_at"`
+	BillError    string `json:"bill_error"`
 }
 
 var twinloUpstreamSetting = TwinloUpstreamSetting{

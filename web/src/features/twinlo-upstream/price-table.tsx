@@ -94,6 +94,12 @@ function money(value: number, symbol: string): string {
   return `${symbol}${Number(value.toFixed(digits))}`
 }
 
+// Our USD price in yuan, at the sync's rate: " ≈¥1.51".
+export function InYuan(props: { usd: number; rate?: number }) {
+  if (!props.rate) return null
+  return <span className='text-muted-foreground ml-1 text-xs'>≈{money(props.usd * props.rate, '¥')}</span>
+}
+
 function rowLabel(row: string, video: boolean, lang: Lang): string {
   if (!video) return row
   if (!row) return PRICE_TEXT[lang].allResolutions
@@ -132,6 +138,8 @@ export function PriceTable(props: {
   lang: Lang
   // The discount upstream gives us on this model, to show our cost.
   discount?: number
+  // CNY per USD: our USD prices are also shown in yuan.
+  cnyRate?: number
 }) {
   const lines = props.lines ?? []
   if (lines.length === 0) return null
@@ -172,6 +180,7 @@ export function PriceTable(props: {
             }))}
             upstreamSymbol={props.upstreamSymbol}
             discount={props.discount}
+            cnyRate={props.cnyRate}
             lang={props.lang}
           />
         ))}
@@ -194,6 +203,7 @@ function RowCells(props: {
   cells: { column: string; line?: PriceLine }[]
   upstreamSymbol: string
   discount?: number
+  cnyRate?: number
   lang: Lang
 }) {
   return (
@@ -205,9 +215,10 @@ function RowCells(props: {
             <>
               <span className='text-sm font-semibold'>
                 {money(cell.ours, '$')}
-              </span>{' '}
-              <span className='text-muted-foreground text-xs'>
-                {money(cell.upstream, props.upstreamSymbol)}
+              </span>
+              <InYuan usd={cell.ours} rate={props.cnyRate} />
+              <span className='text-muted-foreground block text-xs'>
+                {PRICE_TEXT[props.lang].list} {money(cell.upstream, props.upstreamSymbol)}
               </span>
               {props.discount ? (
                 <span className='block text-xs text-amber-600 dark:text-amber-400'>
@@ -244,6 +255,7 @@ export function PerSecondTable(props: {
   lines?: PriceLine[]
   discount?: number
   upstreamSymbol: string
+  cnyRate?: number
   lang: Lang
 }) {
   const words = PRICE_TEXT[props.lang]
@@ -271,6 +283,7 @@ export function PerSecondTable(props: {
           {money((line.ours * tps) / 1e6, '$')}
         </span>
         <span className='text-muted-foreground text-xs'>{words.perSecond}</span>
+        <InYuan usd={(line.ours * tps) / 1e6} rate={props.cnyRate} />
         {props.discount ? (
           <span className='block text-xs text-amber-600 dark:text-amber-400'>
             {words.cost}{' '}
