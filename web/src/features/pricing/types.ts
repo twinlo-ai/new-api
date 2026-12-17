@@ -79,6 +79,13 @@ export type PricingModel = {
   enable_groups: string[]
   tags?: string
   supported_endpoint_types?: string[]
+  // Twinlo: the endpoints a task model answers on.
+  task_endpoints?: {
+    method: string
+    path: string
+    kind: 'submit' | 'query'
+    format: string
+  }[]
   key?: string
   group_ratio?: Record<string, number>
   /** Billing mode (e.g. "tiered_expr") used to flag dynamic pricing */

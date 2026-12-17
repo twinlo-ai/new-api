@@ -55,6 +55,10 @@ type twinloUpstreamPricingEntry struct {
 	ModelPrice      float64 `json:"model_price"`
 	BillingMode     string  `json:"billing_mode"`
 	BillingExpr     string  `json:"billing_expr"`
+	// Cache hit and cache write prices as ratios of the input price; absent
+	// when upstream sets none (then cached tokens cost the input price).
+	CacheRatio       *float64 `json:"cache_ratio"`
+	CreateCacheRatio *float64 `json:"create_cache_ratio"`
 }
 
 // twinloUpstreamModel is one model of a run, as the admin page shows it.
@@ -387,6 +391,9 @@ type twinloUpstreamOurPrice struct {
 	ratio           float64
 	completionRatio float64
 	price           float64
+	// Ratio mode: upstream's cache prices, nil when it sets none.
+	cacheRatio       *float64
+	createCacheRatio *float64
 }
 
 func (p twinloUpstreamOurPrice) describe() string {
@@ -396,9 +403,14 @@ func (p twinloUpstreamOurPrice) describe() string {
 	case "price":
 		return fmt.Sprintf("$%s / request", formatNumber(p.price))
 	default:
-		return fmt.Sprintf("model ratio %s, completion ratio %s ($%s / 1M input tokens)",
-			formatNumber(p.ratio), formatNumber(p.completionRatio),
-			formatNumber(roundPrice(p.ratio*1e6/common.QuotaPerUnit)))
+		text := fmt.Sprintf("model ratio %s, completion ratio %s", formatNumber(p.ratio), formatNumber(p.completionRatio))
+		if p.cacheRatio != nil {
+			text += ", cache ratio " + formatNumber(*p.cacheRatio)
+		}
+		if p.createCacheRatio != nil {
+			text += ", cache write ratio " + formatNumber(*p.createCacheRatio)
+		}
+		return text + fmt.Sprintf(" ($%s / 1M input tokens)", formatNumber(roundPrice(p.ratio*1e6/common.QuotaPerUnit)))
 	}
 }
 
@@ -409,7 +421,14 @@ func describeTwinloUpstreamEntry(entry twinloUpstreamPricingEntry) string {
 	if entry.QuotaType == 1 {
 		return fmt.Sprintf("model price %s", formatNumber(entry.ModelPrice))
 	}
-	return fmt.Sprintf("model ratio %s, completion ratio %s", formatNumber(entry.ModelRatio), formatNumber(entry.CompletionRatio))
+	text := fmt.Sprintf("model ratio %s, completion ratio %s", formatNumber(entry.ModelRatio), formatNumber(entry.CompletionRatio))
+	if entry.CacheRatio != nil {
+		text += ", cache ratio " + formatNumber(*entry.CacheRatio)
+	}
+	if entry.CreateCacheRatio != nil {
+		text += ", cache write ratio " + formatNumber(*entry.CreateCacheRatio)
+	}
+	return text
 }
 
 func convertTwinloUpstreamPrice(entry twinloUpstreamPricingEntry, video bool, factor twinloUpstreamPriceFactor) (twinloUpstreamOurPrice, error) {
@@ -433,9 +452,11 @@ func convertTwinloUpstreamPrice(entry twinloUpstreamPricingEntry, video bool, fa
 	}
 	ratio := perMillion * factor.usdPerNominal * common.QuotaPerUnit / 1e6
 	return twinloUpstreamOurPrice{
-		mode:            billing_setting.BillingModeRatio,
-		ratio:           math.Round(ratio*1e9) / 1e9,
-		completionRatio: entry.CompletionRatio,
+		mode:             billing_setting.BillingModeRatio,
+		ratio:            math.Round(ratio*1e9) / 1e9,
+		completionRatio:  entry.CompletionRatio,
+		cacheRatio:       entry.CacheRatio,
+		createCacheRatio: entry.CreateCacheRatio,
 	}, nil
 }
 
@@ -602,6 +623,8 @@ func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 	modelRatio := optionJSONMap[float64]("ModelRatio")
 	completionRatio := optionJSONMap[float64]("CompletionRatio")
 	modelPrice := optionJSONMap[float64]("ModelPrice")
+	cacheRatio := optionJSONMap[float64]("CacheRatio")
+	createCacheRatio := optionJSONMap[float64]("CreateCacheRatio")
 	billingMode := optionJSONMap[string]("billing_setting." + billing_setting.BillingModeField)
 	billingExpr := optionJSONMap[string]("billing_setting." + billing_setting.BillingExprField)
 	priceChanged := false
@@ -676,7 +699,7 @@ func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 				item.Problem = "price not converted: " + convErr.Error()
 			} else {
 				item.OurFmt = ours.describe()
-				if applyTwinloUpstreamPrice(name, ours, modelRatio, completionRatio, modelPrice, billingMode, billingExpr) {
+				if applyTwinloUpstreamPrice(name, ours, twinloUpstreamPriceMaps{modelRatio, completionRatio, modelPrice, cacheRatio, createCacheRatio, billingMode, billingExpr}) {
 					item.Changed = true
 					priceChanged = true
 					run.Changes = append(run.Changes, "price updated: "+name)
@@ -709,9 +732,11 @@ func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 	if priceChanged {
 		values := map[string]string{}
 		for key, value := range map[string]any{
-			"ModelRatio":      modelRatio,
-			"CompletionRatio": completionRatio,
-			"ModelPrice":      modelPrice,
+			"ModelRatio":       modelRatio,
+			"CompletionRatio":  completionRatio,
+			"ModelPrice":       modelPrice,
+			"CacheRatio":       cacheRatio,
+			"CreateCacheRatio": createCacheRatio,
 			"billing_setting." + billing_setting.BillingModeField: billingMode,
 			"billing_setting." + billing_setting.BillingExprField: billingExpr,
 		} {
@@ -764,7 +789,15 @@ func doTwinloUpstreamSync(run *twinloUpstreamRun) error {
 
 // applyTwinloUpstreamPrice writes one model's price into the option maps and
 // reports whether anything changed.
-func applyTwinloUpstreamPrice(name string, ours twinloUpstreamOurPrice, modelRatio, completionRatio, modelPrice map[string]float64, billingMode, billingExpr map[string]string) bool {
+// twinloUpstreamPriceMaps are the pricing options the sync writes, as maps.
+type twinloUpstreamPriceMaps struct {
+	modelRatio, completionRatio, modelPrice, cacheRatio, createCacheRatio map[string]float64
+	billingMode, billingExpr                                              map[string]string
+}
+
+func applyTwinloUpstreamPrice(name string, ours twinloUpstreamOurPrice, maps twinloUpstreamPriceMaps) bool {
+	modelRatio, completionRatio, modelPrice := maps.modelRatio, maps.completionRatio, maps.modelPrice
+	billingMode, billingExpr := maps.billingMode, maps.billingExpr
 	changed := false
 	setString := func(m map[string]string, value string) {
 		if m[name] != value {
@@ -784,6 +817,17 @@ func applyTwinloUpstreamPrice(name string, ours twinloUpstreamOurPrice, modelRat
 			changed = true
 		}
 	}
+	// Cache prices are ratios of a ratio-mode price; an expression prices
+	// cached tokens itself.
+	setCache := func(m map[string]float64, value *float64) {
+		if value != nil && ours.mode == billing_setting.BillingModeRatio {
+			setFloat(m, *value)
+		} else {
+			drop(m)
+		}
+	}
+	setCache(maps.cacheRatio, ours.cacheRatio)
+	setCache(maps.createCacheRatio, ours.createCacheRatio)
 	switch ours.mode {
 	case billing_setting.BillingModeTieredExpr:
 		setString(billingMode, billing_setting.BillingModeTieredExpr)

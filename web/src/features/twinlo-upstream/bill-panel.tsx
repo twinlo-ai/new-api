@@ -358,7 +358,21 @@ export function BillPanel(props: { lang: Lang }) {
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey='day' tickLine={false} axisLine={false} minTickGap={12} />
                 <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => `${symbol}${v}`} />
-                <ChartTooltip content={<ChartTooltipContent />} />
+                <ChartTooltip
+                  content={
+                    <ChartTooltipContent
+                      formatter={(value, name, item) => (
+                        <div className='flex w-full items-center gap-2'>
+                          <span className='h-2.5 w-2.5 shrink-0 rounded-[2px]' style={{ background: item.color }} />
+                          <span className='text-muted-foreground'>{config[String(name)]?.label ?? name}</span>
+                          <span className='ml-auto pl-4 font-mono font-medium tabular-nums'>
+                            {money(Number(value), symbol)}
+                          </span>
+                        </div>
+                      )}
+                    />
+                  }
+                />
                 <ChartLegend content={<ChartLegendContent />} />
                 {(summary.series ?? []).map((name, i) => (
                   <Bar key={name} dataKey={`s${i}`} stackId='spend' fill={`var(--color-s${i})`} />

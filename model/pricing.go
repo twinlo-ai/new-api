@@ -54,6 +54,8 @@ type Pricing struct {
 	// pay the model-level price: chat requests to a plugin relaying the model,
 	// or requests to ordinary channels.
 	OrdinaryPricing bool `json:"ordinary_pricing,omitempty"`
+	// Twinlo: the endpoints a task model answers on.
+	TaskEndpoints []PricingTaskEndpoint `json:"task_endpoints,omitempty"`
 }
 
 type PricingVendor struct {
@@ -432,6 +434,7 @@ func updatePricing() {
 			usageSchema, usageExamples := plugin.Meta.UsageForModel(usageModel)
 			pricing.BillingUsageSchema = jsplugin.CloneUsageSchema(usageSchema)
 			pricing.BillingUsageExamples = jsplugin.CloneUsageExamples(usageExamples)
+			pricing.TaskEndpoints = twinloTaskEndpoints(plugin.Meta, usageModel)
 		}
 		providers := pluginGeneration.PluginsByModel(model)
 		hasProviderOverride, relayed := false, false

@@ -49,3 +49,17 @@ export function fallbackTierLabel(
   }
   return parts.join(' · ')
 }
+
+// Short column names for prices per second of video: a card has no room
+// for the schema's full descriptions.
+const SECOND_COLUMNS: Record<string, { zh: string; en: string }> = {
+  input_seconds: { zh: '参考视频', en: 'Reference video' },
+  output_seconds: { zh: '生成视频', en: 'Generated video' },
+  seconds: { zh: '每秒', en: 'Per second' },
+}
+
+export function twinloPriceColumnLabel(field: string, language: string): string {
+  const names = SECOND_COLUMNS[field]
+  if (!names) return field
+  return language.toLowerCase().startsWith('zh') ? names.zh : names.en
+}

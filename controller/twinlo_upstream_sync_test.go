@@ -105,9 +105,35 @@ func TestApplyTwinloUpstreamPriceReportsChanges(t *testing.T) {
 	ratio, completion, price := map[string]float64{}, map[string]float64{}, map[string]float64{}
 	mode, expr := map[string]string{}, map[string]string{}
 	ours := twinloUpstreamOurPrice{mode: billing_setting.BillingModeTieredExpr, expr: `tier("base", u("tokens") * 1 / 1000000)`}
-	assert.True(t, applyTwinloUpstreamPrice("m", ours, ratio, completion, price, mode, expr))
-	assert.False(t, applyTwinloUpstreamPrice("m", ours, ratio, completion, price, mode, expr), "same price twice is no change")
+	maps := twinloUpstreamPriceMaps{ratio, completion, price, map[string]float64{}, map[string]float64{}, mode, expr}
+	assert.True(t, applyTwinloUpstreamPrice("m", ours, maps))
+	assert.False(t, applyTwinloUpstreamPrice("m", ours, maps), "same price twice is no change")
 	assert.Equal(t, billing_setting.BillingModeTieredExpr, mode["m"])
+}
+
+func TestTwinloUpstreamCachePrices(t *testing.T) {
+	cache, create := 0.125, 1.25
+	entry := twinloUpstreamPricingEntry{ModelName: "qwen-3.8-max", ModelRatio: 12, CompletionRatio: 3, CacheRatio: &cache, CreateCacheRatio: &create}
+	ours, err := convertTwinloUpstreamPrice(entry, false, testTwinloUpstreamFactor)
+	require.NoError(t, err)
+	maps := twinloUpstreamPriceMaps{map[string]float64{}, map[string]float64{}, map[string]float64{}, map[string]float64{}, map[string]float64{}, map[string]string{}, map[string]string{}}
+	require.True(t, applyTwinloUpstreamPrice("qwen-3.8-max", ours, maps))
+	assert.Equal(t, 0.125, maps.cacheRatio["qwen-3.8-max"])
+	assert.Equal(t, 1.25, maps.createCacheRatio["qwen-3.8-max"])
+
+	// 12 yuan per 1M input: a cache hit is 1.5 yuan, a cache write 15.
+	lines, _ := twinloUpstreamPriceLines(entry, false, testTwinloUpstreamFactor)
+	require.Len(t, lines, 4)
+	assert.Equal(t, twinloUpstreamPriceLine{Column: "cache_read", Upstream: 1.5, Ours: 0.208333}, lines[2])
+	assert.Equal(t, twinloUpstreamPriceLine{Column: "cache_write", Upstream: 15, Ours: 2.083333}, lines[3])
+
+	// Upstream drops its cache price: ours goes back to the default.
+	entry.CacheRatio, entry.CreateCacheRatio = nil, nil
+	ours, err = convertTwinloUpstreamPrice(entry, false, testTwinloUpstreamFactor)
+	require.NoError(t, err)
+	require.True(t, applyTwinloUpstreamPrice("qwen-3.8-max", ours, maps))
+	assert.NotContains(t, maps.cacheRatio, "qwen-3.8-max")
+	assert.NotContains(t, maps.createCacheRatio, "qwen-3.8-max")
 }
 
 func TestTwinloUpstreamPriceLinesSeedance(t *testing.T) {

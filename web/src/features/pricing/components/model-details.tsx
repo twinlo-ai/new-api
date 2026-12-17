@@ -16,19 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import {
   ArrowLeft,
   CalendarClock,
-  Code2,
   FileText,
-  HeartPulse,
   Info,
   Layers,
+  Link2,
   Maximize2,
   Sparkles,
-  Timer,
+  Tag as TagIcon,
+  Users,
 } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -48,16 +47,8 @@ import {
 } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { getPerfMetrics } from '@/features/performance-metrics/api'
-import {
-  formatLatency,
-  formatThroughput,
-  formatUptimePct,
-  getSuccessRateTextClass,
-} from '@/features/performance-metrics/lib/format'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
 import { getLobeIcon } from '@/lib/lobe-icon'
-import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
@@ -69,6 +60,7 @@ import { formatBillingCondition } from '../lib/billing-expression/condition-disp
 import { getTierCachePricingMode } from '../lib/cache-pricing'
 import {
   formatTaskUsageUnitPrice,
+  getCardExamplePrice,
   getDynamicPriceEntries,
   getDynamicPriceUnitLabelKey,
   getDynamicPricingSummary,
@@ -109,7 +101,13 @@ import { DynamicPricingBreakdown } from './dynamic-pricing-breakdown'
 import { fallbackTierLabel } from '../lib/twinlo-tier-label'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { ModelDetailsApi } from './model-details-api'
-import { ModelDetailsPerformance } from './model-details-performance'
+import {
+  TwinloDetailSection,
+  TwinloEndpointList,
+  TwinloGroupSummary,
+} from './twinlo-details-sections'
+import { twinloEndpointRows } from '../lib/twinlo-endpoints'
+import { twinloText } from '../lib/twinlo-card-text'
 
 // ----------------------------------------------------------------------------
 // Local UI helpers
@@ -241,70 +239,6 @@ function formatCatalogYearMonth(value?: string): string {
 function normalizeCatalogItems(items?: readonly string[]): string[] {
   if (!items) return []
   return items.filter((item) => item.trim().length > 0)
-}
-
-function OverviewMetric(props: {
-  icon: React.ComponentType<{ className?: string }>
-  label: string
-  value: React.ReactNode
-  valueClassName?: string
-}) {
-  const Icon = props.icon
-
-  return (
-    <div className='flex min-w-0 items-center gap-2 px-3 py-2'>
-      <Icon className='text-muted-foreground/70 size-3.5 shrink-0' />
-      <div className='min-w-0 flex-1'>
-        <div className='text-muted-foreground truncate text-[10px] font-medium tracking-wider uppercase'>
-          {props.label}
-        </div>
-        <div
-          className={cn(
-            'text-foreground truncate font-mono text-sm font-semibold tabular-nums',
-            props.valueClassName
-          )}
-        >
-          {props.value}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function OverviewSummaryGrid(props: { model: PricingModel }) {
-  const { t } = useTranslation()
-  const metricsQuery = useQuery({
-    queryKey: ['perf-metrics', props.model.model_name],
-    queryFn: async () =>
-      requireServerSuccess(await getPerfMetrics(props.model.model_name, 24)),
-    staleTime: 60 * 1000,
-  })
-
-  const summary = metricsQuery.data?.data.summary
-  const successRate = summary?.success_rate ?? Number.NaN
-  const avgTps = summary?.avg_tps ?? 0
-  const avgLatency = summary?.avg_latency_ms ?? 0
-
-  return (
-    <div className='bg-muted/20 grid overflow-hidden rounded-lg border sm:grid-cols-3 sm:divide-x'>
-      <OverviewMetric
-        icon={Timer}
-        label='TPS'
-        value={formatThroughput(avgTps)}
-      />
-      <OverviewMetric
-        icon={Timer}
-        label={t('Average latency')}
-        value={formatLatency(avgLatency)}
-      />
-      <OverviewMetric
-        icon={HeartPulse}
-        label={t('Success rate')}
-        value={formatUptimePct(successRate)}
-        valueClassName={getSuccessRateTextClass(successRate)}
-      />
-    </div>
-  )
 }
 
 function CatalogPillList(props: { items: string[] }) {
@@ -524,7 +458,6 @@ function ModelBackendProviderSection(props: { model: PricingModel }) {
   const { t } = useTranslation()
   const model = props.model
   const groups = normalizeCatalogItems(model.enable_groups)
-  const endpoints = normalizeCatalogItems(model.supported_endpoint_types)
   const tags = parseTags(model.tags)
   const cells: React.ReactNode[] = []
 
@@ -546,14 +479,6 @@ function ModelBackendProviderSection(props: { model: PricingModel }) {
     cells.push(
       <CatalogInfoCell key='groups' label={t('Groups')}>
         <CatalogPillList items={groups} />
-      </CatalogInfoCell>
-    )
-  }
-
-  if (endpoints.length > 0) {
-    cells.push(
-      <CatalogInfoCell key='endpoints' label={t('Endpoints')}>
-        <CatalogPillList items={endpoints} />
       </CatalogInfoCell>
     )
   }
@@ -605,8 +530,6 @@ function ModelHeader(props: { model: PricingModel }) {
   const model = props.model
   const modelIconKey = model.icon || model.vendor_icon
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 20) : null
-  const description = model.description || model.vendor_description || null
-
   return (
     <header className='pb-4'>
       <div className='flex items-center gap-2.5'>
@@ -625,16 +548,13 @@ function ModelHeader(props: { model: PricingModel }) {
       </div>
       <div className='mt-1 flex flex-wrap items-center gap-1.5 text-xs'>
         {model.vendor_name && (
-          <span className='text-muted-foreground'>{model.vendor_name}</span>
+          <>
+            <span className='text-muted-foreground'>{model.vendor_name}</span>
+            <span className='text-muted-foreground/30'>·</span>
+          </>
         )}
-        <span className='text-muted-foreground/30'>·</span>
         <ModelBillingModeBadge model={model} />
       </div>
-      {description && (
-        <p className='text-muted-foreground mt-2 text-sm leading-relaxed'>
-          {description}
-        </p>
-      )}
     </header>
   )
 }
@@ -1019,12 +939,11 @@ function GroupPricingSection(props: GroupPricingSectionProps) {
   const { t } = useTranslation()
   const variants = props.model.billing_plugin_variants
   if (!variants?.length) {
-    return <ProviderGroupPricingSection {...props} />
+    return <ProviderGroupPricingSection {...props} hideTitle compactSummary />
   }
   const ordinary = props.model.ordinary_pricing
   return (
     <section>
-      <SectionTitle>{t('Pricing by Group')}</SectionTitle>
       <Tabs
         key={props.model.model_name}
         defaultValue={ordinary ? ORDINARY_PRICING_TAB : variants[0].plugin_key}
@@ -1088,7 +1007,11 @@ function GroupPricingSection(props: GroupPricingSectionProps) {
 }
 
 function ProviderGroupPricingSection(
-  props: GroupPricingSectionProps & { hideTitle?: boolean }
+  props: GroupPricingSectionProps & {
+    hideTitle?: boolean
+    // Twinlo: one row per group; the price section above holds the tiers.
+    compactSummary?: boolean
+  }
 ) {
   const { t, i18n } = useTranslation()
   const showRechargePrice = props.showRechargePrice ?? false
@@ -1185,6 +1108,16 @@ function ProviderGroupPricingSection(
             </div>
           </div>
         </section>
+      )
+    }
+
+    if (props.compactSummary) {
+      return (
+        <TwinloGroupSummary
+          model={props.model}
+          groups={availableGroups}
+          groupRatio={props.groupRatio}
+        />
       )
     }
 
@@ -1497,18 +1430,6 @@ function ProviderGroupPricingSection(
   )
 }
 
-const TAB_VALUES = ['overview', 'performance', 'api'] as const
-type TabValue = (typeof TAB_VALUES)[number]
-
-const TAB_META: Record<
-  TabValue,
-  { icon: React.ComponentType<{ className?: string }>; labelKey: string }
-> = {
-  overview: { icon: Info, labelKey: 'Overview' },
-  performance: { icon: HeartPulse, labelKey: 'Performance' },
-  api: { icon: Code2, labelKey: 'API' },
-}
-
 export interface ModelDetailsContentProps {
   model: PricingModel
   groupRatio: Record<string, number>
@@ -1521,8 +1442,12 @@ export interface ModelDetailsContentProps {
   showRechargePrice?: boolean
 }
 
+// Twinlo: the sections follow one another as the older model square laid
+// them out. Prices come first, what customers look for; then prices by
+// group, basic information and endpoints.
 export function ModelDetailsContent(props: ModelDetailsContentProps) {
-  const { t } = useTranslation()
+  const { i18n } = useTranslation()
+  const language = i18n.language
   const showRechargePrice = props.showRechargePrice ?? false
   // The group pricing tabs list a model-level base price beside the plugin
   // prices.
@@ -1540,80 +1465,116 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
     !baseModel.billing_usage_schema ||
     simpleTaskPricing ||
     taskTiers.length === 0
+  const examplePrice = useMemo(
+    () =>
+      getCardExamplePrice(baseModel, {
+        tokenUnit: props.tokenUnit,
+        showRechargePrice,
+        priceRate: props.priceRate,
+        usdExchangeRate: props.usdExchangeRate,
+      }),
+    [
+      baseModel,
+      props.tokenUnit,
+      showRechargePrice,
+      props.priceRate,
+      props.usdExchangeRate,
+    ]
+  )
+  const endpointRows = twinloEndpointRows(
+    props.model,
+    props.endpointMap,
+    language
+  )
+  const description =
+    props.model.description || props.model.vendor_description || ''
 
   return (
-    <div className='@container/details space-y-4'>
+    <div className='@container/details space-y-5'>
       <ModelHeader model={props.model} />
 
-      <Tabs defaultValue='overview' className='gap-4'>
-        <TabsList className='bg-muted/60 grid w-full grid-cols-3 gap-1 rounded-lg p-1 group-data-horizontal/tabs:h-auto'>
-          {TAB_VALUES.map((value) => {
-            const Icon = TAB_META[value].icon
-            return (
-              <TabsTrigger
-                key={value}
-                value={value}
-                className='h-8 min-w-0 gap-1.5 rounded-md px-3 text-xs sm:text-sm'
-              >
-                <Icon className='size-3.5' />
-                <span className='truncate'>{t(TAB_META[value].labelKey)}</span>
-              </TabsTrigger>
-            )
-          })}
-        </TabsList>
-
-        <TabsContent value='overview' className='space-y-6 outline-none'>
-          <OverviewSummaryGrid model={props.model} />
-
-          <section className='bg-card/60 space-y-5 rounded-xl border p-4 shadow-sm'>
-            <SectionTitle>{t('Pricing')}</SectionTitle>
-            {showBasePrices && (
-              <PriceSection
-                model={baseModel}
-                priceRate={props.priceRate}
-                usdExchangeRate={props.usdExchangeRate}
-                tokenUnit={props.tokenUnit}
-                showRechargePrice={showRechargePrice}
-              />
-            )}
-            {isDynamic && !simpleTaskPricing && (
-              <DynamicPricingBreakdown
-                modelName={baseModel.model_name}
-                billingExpr={baseModel.billing_expr}
-                usageSchema={baseModel.billing_usage_schema}
-                taskPriceOptions={{
-                  showRechargePrice,
-                  priceRate: props.priceRate,
-                  usdExchangeRate: props.usdExchangeRate,
-                }}
-              />
-            )}
-            <GroupPricingSection
-              model={props.model}
-              groupRatio={props.groupRatio}
-              usableGroup={props.usableGroup}
-              autoGroups={props.autoGroups}
-              priceRate={props.priceRate}
-              usdExchangeRate={props.usdExchangeRate}
-              tokenUnit={props.tokenUnit}
-              showRechargePrice={showRechargePrice}
-            />
-          </section>
-
-          <ModelBackendDetailsSection model={props.model} />
-        </TabsContent>
-
-        <TabsContent value='performance' className='outline-none'>
-          <ModelDetailsPerformance model={props.model} />
-        </TabsContent>
-
-        <TabsContent value='api' className='outline-none'>
-          <ModelDetailsApi
-            model={props.model}
-            endpointMap={props.endpointMap}
+      <TwinloDetailSection
+        icon={TagIcon}
+        tone='amber'
+        title={twinloText('pricing', language)}
+        hint={twinloText(isDynamic ? 'dynamicHint' : 'pricingHint', language)}
+      >
+        {showBasePrices && (
+          <PriceSection
+            model={baseModel}
+            priceRate={props.priceRate}
+            usdExchangeRate={props.usdExchangeRate}
+            tokenUnit={props.tokenUnit}
+            showRechargePrice={showRechargePrice}
           />
-        </TabsContent>
-      </Tabs>
+        )}
+        {isDynamic && !simpleTaskPricing && (
+          <DynamicPricingBreakdown
+            modelName={baseModel.model_name}
+            billingExpr={baseModel.billing_expr}
+            usageSchema={baseModel.billing_usage_schema}
+            compact
+            taskPriceOptions={{
+              showRechargePrice,
+              priceRate: props.priceRate,
+              usdExchangeRate: props.usdExchangeRate,
+            }}
+          />
+        )}
+        {examplePrice && (
+          <p className='text-muted-foreground text-xs'>
+            {twinloText('example', language)}
+            {examplePrice.label} ≈ {examplePrice.formatted}
+          </p>
+        )}
+      </TwinloDetailSection>
+
+      <TwinloDetailSection
+        icon={Users}
+        tone='green'
+        title={twinloText('groupPricing', language)}
+        hint={twinloText('groupPricingHint', language)}
+      >
+        <GroupPricingSection
+          model={props.model}
+          groupRatio={props.groupRatio}
+          usableGroup={props.usableGroup}
+          autoGroups={props.autoGroups}
+          priceRate={props.priceRate}
+          usdExchangeRate={props.usdExchangeRate}
+          tokenUnit={props.tokenUnit}
+          showRechargePrice={showRechargePrice}
+        />
+      </TwinloDetailSection>
+      <TwinloDetailSection
+        icon={Info}
+        tone='accent'
+        title={twinloText('basicInfo', language)}
+        hint={twinloText('basicInfoHint', language)}
+      >
+        <p className='text-muted-foreground text-sm leading-relaxed'>
+          {description || twinloText('noDescription', language)}
+        </p>
+        <ModelBackendDetailsSection model={props.model} />
+      </TwinloDetailSection>
+
+      {endpointRows.length > 0 && (
+        <TwinloDetailSection
+          icon={Link2}
+          tone='violet'
+          title={twinloText('endpoints', language)}
+          hint={twinloText('endpointsHint', language)}
+        >
+          <TwinloEndpointList rows={endpointRows} />
+          {!props.model.task_endpoints?.length && (
+            <ModelDetailsApi
+              model={props.model}
+              endpointMap={props.endpointMap}
+            />
+          )}
+        </TwinloDetailSection>
+      )}
+
     </div>
   )
 }

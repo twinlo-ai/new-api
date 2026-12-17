@@ -24,12 +24,12 @@ import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { getLobeIcon } from '@/lib/lobe-icon'
-import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
 import { useBillingTime } from '../hooks/use-billing-time'
 import {
+  type DynamicPriceEntry,
   getCardExamplePrice,
   getDynamicDisplayGroupRatio,
   getDynamicPriceUnitLabelKey,
@@ -41,10 +41,11 @@ import { isTokenBasedModel } from '../lib/model-helpers'
 import { withBasePricing } from '../lib/plugin-pricing'
 import { formatPrice, formatRequestPrice } from '../lib/price'
 import { taskPriceLabel, taskUsageUnitLabel } from '../lib/task-price-display'
-import { TwinloTaskTierPrices } from './twinlo-task-tier-prices'
+import { twinloText, twinloTokenPriceLabel } from '../lib/twinlo-card-text'
+import { twinloPriceColumnLabel } from '../lib/twinlo-tier-label'
 import type { PricingModel, PriceType, TokenUnit } from '../types'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
-import { ModelPerfBadge, type ModelPerfBadgeData } from './model-perf-badge'
+import type { ModelPerfBadgeData } from './model-perf-badge'
 
 export interface ModelCardProps {
   model: PricingModel
@@ -69,7 +70,6 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
   const tags = parseTags(props.model.tags)
   const groups = props.model.enable_groups || []
-  const endpoints = props.model.supported_endpoint_types || []
   const modelIconKey = props.model.icon || props.model.vendor_icon
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 28) : null
   const initial = props.model.model_name?.charAt(0).toUpperCase() || '?'
@@ -110,14 +110,21 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [model, dynamicPriceOptions, currency]
   )
-  let priceSummary: ReactNode
+  // Twinlo: one price per line, as the older model square shows them; a
+  // tiered price shows its range and the tiers are in the details.
+  const priceLines: PriceLine[] = []
+  let priceNote: ReactNode = null
+  const tagLabels: string[] = []
   if (dynamicSummary) {
-    const cacheReadEntries = dynamicSummary.secondaryEntries.filter(
-      (entry) => entry.field === 'cacheReadPrice' && entry.unit === 'token'
+    const cacheEntries = dynamicSummary.secondaryEntries.filter(
+      (entry) =>
+        (entry.field === 'cacheReadPrice' ||
+          entry.field === 'cacheCreatePrice') &&
+        entry.unit === 'token'
     )
     if (dynamicSummary.isSpecialExpression) {
-      priceSummary = (
-        <div className='col-span-full min-w-0'>
+      priceNote = (
+        <div className='min-w-0'>
           <span className='text-warning'>
             {t('Special billing expression')}
           </span>
@@ -126,160 +133,102 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </code>
         </div>
       )
-    } else if (dynamicSummary.isTaskUsage && dynamicSummary.tierCount > 1) {
-      // Twinlo: list the main tiers rather than a price range.
-      priceSummary = (
-        <>
-          <TwinloTaskTierPrices model={model} options={dynamicPriceOptions} />
-          {cardExamplePrice && (
-            <span className='text-muted-foreground col-span-full text-xs break-words'>
-              {cardExamplePrice.label} ≈ {cardExamplePrice.formatted}
-            </span>
-          )}
-        </>
-      )
     } else if (
       dynamicSummary.primaryEntries.length > 0 ||
-      cacheReadEntries.length > 0
+      cacheEntries.length > 0
     ) {
-      priceSummary = (
-        <>
-          {[
-            dynamicSummary.primaryEntries.slice(
-              0,
-              dynamicSummary.providerCount ? 2 : undefined
-            ),
-            cacheReadEntries,
-          ]
-            .flat()
-            .map((entry) => {
-              const unitLabelKey = getDynamicPriceUnitLabelKey(entry)
-              const unitLabel = taskUsageUnitLabel(
-                entry,
-                i18n.language,
-                unitLabelKey ? t(unitLabelKey) : tokenUnitLabel
-              )
-              let label: ReactNode = null
-              if (entry.labelKind !== 'schema') {
-                label = t(entry.shortLabel)
-              } else {
-                label = taskPriceLabel(
-                  entry.description,
-                  entry.shortLabel,
-                  i18n.language
-                )
-              }
-              return (
-                <div
-                  key={entry.key}
-                  className={cn(
-                    'flex min-w-0 flex-col gap-1',
-                    dynamicSummary.isTaskUsage && 'col-span-full'
-                  )}
-                >
-                  {label && (
-                    <span className='text-muted-foreground text-xs break-words whitespace-normal'>
-                      {label}
-                    </span>
-                  )}
-                  <span className='flex flex-wrap items-baseline gap-x-1 font-mono text-sm font-semibold tabular-nums'>
-                    <span>{entry.formattedRange ?? entry.formatted}</span>
-                    <span className='text-muted-foreground text-xs font-normal whitespace-nowrap'>
-                      {' '}
-                      / {unitLabel}
-                    </span>
-                  </span>
-                </div>
-              )
-            })}
-          {dynamicSummary.isTimePricing && (
-            <span className='text-muted-foreground col-span-full text-xs'>
-              {t('Current period price')}
-            </span>
-          )}
-          {dynamicSummary.isMixedBilling && (
-            <span className='text-muted-foreground col-span-full text-xs'>
-              {t('Token or per-call pricing')}
-            </span>
-          )}
-          {cardExamplePrice && (
-            <span className='text-muted-foreground col-span-full text-xs break-words'>
-              {cardExamplePrice.label} ≈ {cardExamplePrice.formatted}
-            </span>
-          )}
-          {dynamicSummary.isTaskUsage &&
-            dynamicSummary.tierCount > 1 &&
-            dynamicSummary.tier?.label &&
-            !dynamicSummary.primaryEntries.some(
-              (entry) => entry.formattedRange
-            ) && (
-              <span className='text-muted-foreground col-span-full text-xs break-words'>
-                ({dynamicSummary.tier.label})
-              </span>
-            )}
-        </>
-      )
+      const entries = [
+        ...dynamicSummary.primaryEntries.slice(
+          0,
+          dynamicSummary.providerCount ? 2 : undefined
+        ),
+        ...cacheEntries,
+      ].sort((a, b) => entryOrder(a) - entryOrder(b))
+      for (const entry of entries) {
+        const unitLabelKey = getDynamicPriceUnitLabelKey(entry)
+        priceLines.push({
+          key: entry.key,
+          label: cardEntryLabel(entry, t, i18n.language),
+          price: entry.formattedRange ?? entry.formatted,
+          unit:
+            entry.unit === 'token' && entry.labelKind !== 'schema'
+              ? `${tokenUnitLabel} Tokens`
+              : taskUsageUnitLabel(
+                  entry,
+                  i18n.language,
+                  unitLabelKey ? t(unitLabelKey) : tokenUnitLabel
+                ),
+        })
+      }
+      if (isTokenBased && !dynamicSummary.isTaskUsage) {
+        tagLabels.push(t('Token-based'))
+      }
+      if (dynamicSummary.isTimePricing) {
+        tagLabels.push(twinloText('timePricing', i18n.language))
+      }
+      if (dynamicSummary.isMixedBilling) {
+        tagLabels.push(t('Token or per-call pricing'))
+      }
     } else {
-      priceSummary = (
-        <span className='text-muted-foreground col-span-full'>
+      priceNote = (
+        <span className='text-muted-foreground'>
           {dynamicSummary.hasUnconfiguredProviders
             ? t('Usage-based billing · price not configured')
             : t('Dynamic Pricing')}
         </span>
       )
     }
+    if (dynamicSummary.tierCount > 1) {
+      tagLabels.unshift(
+        twinloText('tiers', i18n.language, { n: dynamicSummary.tierCount })
+      )
+    }
   } else if (isUnconfiguredTaskUsage) {
-    priceSummary = (
-      <span className='text-muted-foreground col-span-full'>
+    priceNote = (
+      <span className='text-muted-foreground'>
         {t('Usage-based billing · price not configured')}
       </span>
     )
   } else if (isTokenBased) {
-    const prices: { type: PriceType; label: string }[] = [
-      { type: 'input', label: t('Input') },
-      { type: 'output', label: t('Output') },
+    const prices: { type: PriceType; field: string }[] = [
+      { type: 'input', field: 'inputPrice' },
+      { type: 'output', field: 'outputPrice' },
       ...(model.cache_ratio != null
-        ? [{ type: 'cache' as const, label: t('Cached') }]
+        ? [{ type: 'cache' as const, field: 'cacheReadPrice' }]
+        : []),
+      ...(model.create_cache_ratio != null
+        ? [{ type: 'create_cache' as const, field: 'cacheCreatePrice' }]
         : []),
     ]
-    priceSummary = prices.map((price) => (
-      <div key={price.type} className='flex min-w-0 flex-col gap-1'>
-        <span className='text-muted-foreground text-xs'>{price.label}</span>
-        <span className='font-mono text-sm font-semibold tabular-nums'>
-          {formatPrice(
-            model,
-            price.type,
-            tokenUnit,
-            showRechargePrice,
-            priceRate,
-            usdExchangeRate,
-            props.selectedGroup
-          )}
-          <span className='text-muted-foreground text-xs font-normal'>
-            {' '}
-            / {tokenUnitLabel}
-          </span>
-        </span>
-      </div>
-    ))
+    for (const price of prices) {
+      priceLines.push({
+        key: price.type,
+        label: twinloTokenPriceLabel(price.field, i18n.language),
+        price: formatPrice(
+          model,
+          price.type,
+          tokenUnit,
+          showRechargePrice,
+          priceRate,
+          usdExchangeRate,
+          props.selectedGroup
+        ),
+        unit: `${tokenUnitLabel} Tokens`,
+      })
+    }
   } else {
-    priceSummary = (
-      <div className='col-span-full flex min-w-0 flex-col gap-1'>
-        <span className='font-mono text-sm font-semibold tabular-nums'>
-          {formatRequestPrice(
-            model,
-            showRechargePrice,
-            priceRate,
-            usdExchangeRate,
-            props.selectedGroup
-          )}
-          <span className='text-muted-foreground text-xs font-normal'>
-            {' '}
-            / {t('request')}
-          </span>
-        </span>
-      </div>
-    )
+    priceLines.push({
+      key: 'request',
+      label: twinloText('requestPrice', i18n.language),
+      price: formatRequestPrice(
+        model,
+        showRechargePrice,
+        priceRate,
+        usdExchangeRate,
+        props.selectedGroup
+      ),
+      unit: t('request'),
+    })
   }
 
   return (
@@ -319,34 +268,16 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         />
       </CardHeader>
       <CardContent className='flex flex-1 flex-col gap-3'>
-        <div className='flex min-w-0 flex-col gap-1.5'>
+        {props.model.description && (
           <p className='text-muted-foreground line-clamp-2 text-[13px] leading-5 break-words'>
-            {props.model.description || t('No description available.')}
+            {props.model.description}
           </p>
-          {tags.length > 0 && (
-            <div
-              role='group'
-              aria-label={t('Tags')}
-              className='text-muted-foreground flex min-w-0 items-baseline gap-1.5 text-xs'
-            >
-              <span className='shrink-0'>{t('Tags')}</span>
-              <span className='truncate' title={tags.join(', ')}>
-                {tags.slice(0, 2).join(', ')}
-              </span>
-              {tags.length > 2 && (
-                <span className='shrink-0' title={tags.slice(2).join(', ')}>
-                  +{tags.length - 2}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
+        )}
         <div
           role='group'
           aria-label={t('Pricing')}
-          className='mt-auto flex min-w-0 flex-col gap-1.5'
+          className='flex min-w-0 flex-col gap-1'
         >
-          <ModelBillingModeBadge model={props.model} appearance='caption' />
           {dynamicSummary?.providerCount && (
             <span className='text-muted-foreground text-xs break-words'>
               {t('{{count}} providers', {
@@ -356,75 +287,93 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                 ` · ${t('Not configured for some providers')}`}
             </span>
           )}
-          <div className='grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-x-3 gap-y-2'>
-            {priceSummary}
-          </div>
+          {priceLines.map((line) => (
+            <p
+              key={line.key}
+              className='text-muted-foreground text-[13px] leading-6 break-words'
+            >
+              {line.label && <span>{line.label} </span>}
+              <span className='text-foreground font-mono text-sm font-semibold tabular-nums'>
+                {line.price}
+              </span>
+              <span className='whitespace-nowrap'> / {line.unit}</span>
+            </p>
+          ))}
+          {priceNote}
+          {cardExamplePrice && (
+            <span className='text-muted-foreground text-xs break-words'>
+              {twinloText('example', i18n.language)}
+              {cardExamplePrice.label} ≈ {cardExamplePrice.formatted}
+            </span>
+          )}
         </div>
-        {(groups.length > 0 || endpoints.length > 0) && (
-          <dl
-            className={cn(
-              'grid min-w-0 grid-cols-2 gap-3 text-xs',
-              (groups.length === 0 || endpoints.length === 0) && 'grid-cols-1'
-            )}
-          >
-            {groups.length > 0 && (
-              <div className='flex min-w-0 items-baseline gap-1.5'>
-                <dt className='text-muted-foreground shrink-0'>
-                  {t('Groups')}
-                </dt>
-                <dd className='flex min-w-0 items-baseline gap-1'>
-                  <span className='truncate' title={groups.join(', ')}>
-                    {groups[0]}
-                  </span>
-                  {groups.length > 1 && (
-                    <span
-                      className='text-muted-foreground shrink-0'
-                      title={groups.slice(1).join(', ')}
-                    >
-                      +{groups.length - 1}
-                    </span>
-                  )}
-                </dd>
-              </div>
-            )}
-            {endpoints.length > 0 && (
-              <div className='flex min-w-0 items-baseline gap-1.5'>
-                <dt className='text-muted-foreground shrink-0'>
-                  {t('Endpoints')}
-                </dt>
-                <dd className='flex min-w-0 items-baseline gap-1'>
-                  <span className='truncate' title={endpoints.join(', ')}>
-                    {endpoints.slice(0, 2).join(', ')}
-                  </span>
-                  {endpoints.length > 2 && (
-                    <span
-                      className='text-muted-foreground shrink-0'
-                      title={endpoints.slice(2).join(', ')}
-                    >
-                      +{endpoints.length - 2}
-                    </span>
-                  )}
-                </dd>
-              </div>
-            )}
-          </dl>
-        )}
-      </CardContent>
-      <CardFooter className='mt-auto border-0 bg-transparent pt-0'>
-        <ModelPerfBadge
-          perf={props.perf}
-          className='border-border/60 border-t pt-2'
+        <div
+          role='group'
+          aria-label={t('Tags')}
+          className='mt-auto flex min-w-0 flex-wrap items-center gap-1.5'
         >
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={() => props.onClick(props.model.model_name || '')}
-          >
-            {t('Details')}
-            <ChevronRight aria-hidden className='size-3.5' />
-          </Button>
-        </ModelPerfBadge>
+          <ModelBillingModeBadge model={props.model} />
+          {tagLabels.map((label) => (
+            <span
+              key={label}
+              className='bg-muted text-muted-foreground rounded-md px-1.5 py-0.5 text-xs'
+            >
+              {label}
+            </span>
+          ))}
+          {tags.slice(0, 2).map((tag) => (
+            <span
+              key={tag}
+              className='bg-muted text-muted-foreground rounded-md px-1.5 py-0.5 text-xs'
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+      </CardContent>
+      <CardFooter className='border-border/60 mt-auto flex items-center justify-between gap-2 border-t pt-2'>
+        <span className='text-muted-foreground min-w-0 truncate text-xs'>
+          {groups.length > 0 && (
+            <span title={groups.join(', ')}>
+              {t('Groups')} {groups[0]}
+              {groups.length > 1 && ` +${groups.length - 1}`}
+            </span>
+          )}
+        </span>
+        <Button
+          variant='ghost'
+          size='sm'
+          onClick={() => props.onClick(props.model.model_name || '')}
+        >
+          {t('Details')}
+          <ChevronRight aria-hidden className='size-3.5' />
+        </Button>
       </CardFooter>
     </Card>
   )
 })
+
+type PriceLine = { key: string; label: string; price: string; unit: string }
+
+// The generated video's price before the reference video's.
+function entryOrder(entry: DynamicPriceEntry): number {
+  if (entry.field === 'output_seconds') return 0
+  if (entry.field === 'input_seconds') return 1
+  return 0
+}
+
+// A tiered price's name on the card: the older square's long names for token
+// prices, short names for prices per second of video.
+function cardEntryLabel(
+  entry: DynamicPriceEntry,
+  t: (key: string) => string,
+  language: string
+): string {
+  if (entry.labelKind !== 'schema') {
+    return (
+      twinloTokenPriceLabel(entry.field, language) || t(entry.shortLabel)
+    )
+  }
+  if (entry.unit === 'second') return twinloPriceColumnLabel(entry.field, language)
+  return taskPriceLabel(entry.description, entry.shortLabel, language)
+}

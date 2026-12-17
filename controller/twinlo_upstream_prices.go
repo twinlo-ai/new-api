@@ -81,7 +81,14 @@ func twinloUpstreamPriceLines(entry twinloUpstreamPricingEntry, video bool, fact
 		if video {
 			return []twinloUpstreamPriceLine{line("", "tokens", input)}, nil
 		}
-		return []twinloUpstreamPriceLine{line("", "input", input), line("", "output", input*entry.CompletionRatio)}, nil
+		lines := []twinloUpstreamPriceLine{line("", "input", input), line("", "output", input*entry.CompletionRatio)}
+		if entry.CacheRatio != nil {
+			lines = append(lines, line("", "cache_read", input**entry.CacheRatio))
+		}
+		if entry.CreateCacheRatio != nil {
+			lines = append(lines, line("", "cache_write", input**entry.CreateCacheRatio))
+		}
+		return lines, nil
 	}
 
 	names, costs, err := twinloUpstreamTiers(entry.BillingExpr)
