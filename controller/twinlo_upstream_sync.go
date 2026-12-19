@@ -863,21 +863,36 @@ func saveTwinloUpstreamStatus(status map[string]string) error {
 func recordTwinloUpstreamRun(run *twinloUpstreamRun) {
 	var runs []twinloUpstreamRun
 	_ = json.Unmarshal([]byte(twinlo_setting.GetTwinloUpstreamSetting().Runs), &runs)
-	// Keep the model table only on the newest run.
-	for i := range runs {
-		runs[i].Models = nil
-	}
-	runs = append([]twinloUpstreamRun{*run}, runs...)
-	if len(runs) > twinloUpstreamMaxRuns {
-		runs = runs[:twinloUpstreamMaxRuns]
-	}
-	encoded, err := json.Marshal(runs)
+	encoded, err := json.Marshal(appendTwinloUpstreamRun(runs, *run))
 	if err != nil {
 		return
 	}
 	if err := model.UpdateOption("twinlo_upstream.runs", string(encoded)); err != nil {
 		common.SysError("twinlo upstream sync: save run: " + err.Error())
 	}
+}
+
+// appendTwinloUpstreamRun puts run first. Only the newest successful run keeps
+// its model table, so a failed sync (upstream unreachable) leaves the last good
+// table on the page; that run is never trimmed off however many runs fail.
+func appendTwinloUpstreamRun(runs []twinloUpstreamRun, run twinloUpstreamRun) []twinloUpstreamRun {
+	runs = append([]twinloUpstreamRun{run}, runs...)
+	good := -1
+	for i := range runs {
+		if good < 0 && runs[i].Ok {
+			good = i
+			continue
+		}
+		runs[i].Models = nil
+	}
+	if len(runs) > twinloUpstreamMaxRuns {
+		if good >= twinloUpstreamMaxRuns {
+			runs = append(runs[:twinloUpstreamMaxRuns-1], runs[good])
+		} else {
+			runs = runs[:twinloUpstreamMaxRuns]
+		}
+	}
+	return runs
 }
 
 // twinloUpstreamSyncHandler runs the sync as a scheduled system task, so a

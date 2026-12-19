@@ -33,7 +33,7 @@ import { ModelRow } from './model-row'
 import { Overview } from './overview'
 import { SettingsPanel } from './settings-panel'
 import { PAGE_TEXT } from './text'
-import { STATUS_FILTERS, type StatusFilter, type UpstreamState, statusOf } from './types'
+import { STATUS_FILTERS, type StatusFilter, type UpstreamState, lastGoodRun, statusOf } from './types'
 
 async function fetchState(): Promise<UpstreamState> {
   const res = await api.get('/api/twinlo/upstream')
@@ -76,7 +76,7 @@ export function TwinloUpstream() {
   })
 
   const runs = data?.runs ?? []
-  const run = runs[0]
+  const run = lastGoodRun(runs)
   const models = useMemo(() => run?.models ?? [], [run])
   const symbol = run?.upstream_currency === 'USD' ? '$' : '¥'
   const countFor = (key: StatusFilter) =>

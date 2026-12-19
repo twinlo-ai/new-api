@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import type { PageText } from './text'
-import { type UpstreamModel, type UpstreamRun, type UpstreamState, marginOf } from './types'
+import { type UpstreamModel, type UpstreamRun, type UpstreamState, lastGoodRun, marginOf } from './types'
 
 function Kpi(props: { label: string; value: ReactNode; sub: string; tone?: 'warn' | 'bad' }) {
   return (
@@ -58,12 +58,13 @@ export function Overview(props: {
 }) {
   const { state, models, symbol, text } = props
   const run = state?.runs?.[0]
+  const good = lastGoodRun(state?.runs ?? [])
   const listed = models.filter((m) => m.available && m.status === 'listed')
   const pending = models.filter((m) => m.available && m.status === 'pending')
   const money = (value: number) => `${symbol}${value.toFixed(2)}`
 
   const alert = state?.balance_alert ?? 0
-  const balance = run?.upstream_balance
+  const balance = good?.upstream_balance
   const low = balance !== undefined && alert > 0 && balance < alert
 
   let lowest: UpstreamModel | undefined
@@ -85,6 +86,11 @@ export function Overview(props: {
             ? text.lastRun(new Date(run.time * 1000).toLocaleString(), runResult(run, text))
             : text.noRun}
         </Badge>
+        {run && !run.ok && good && (
+          <Badge variant='outline'>
+            {text.showingGood(new Date(good.time * 1000).toLocaleString())}
+          </Badge>
+        )}
         {run?.discount_error && <Badge variant='warning'>{text.discountFailed}</Badge>}
         <Button className='ml-auto' onClick={props.onSync} disabled={props.syncing}>
           <RefreshCw className={props.syncing ? 'animate-spin' : ''} />
@@ -98,7 +104,7 @@ export function Overview(props: {
           sub={
             balance === undefined
               ? text.balanceUnknown
-              : text.balanceSub(money(run?.upstream_used ?? 0), alert > 0 ? money(alert) : text.alertOff)
+              : text.balanceSub(money(good?.upstream_used ?? 0), alert > 0 ? money(alert) : text.alertOff)
           }
           tone={low ? 'bad' : undefined}
         />

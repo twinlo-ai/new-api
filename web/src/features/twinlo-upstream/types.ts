@@ -64,6 +64,11 @@ export interface UpstreamState {
   runs: UpstreamRun[]
 }
 
+/** The newest successful run: a failed sync keeps the last good model table and balance on the page. */
+export function lastGoodRun(runs: UpstreamRun[]): UpstreamRun | undefined {
+  return runs.find((run) => run.ok)
+}
+
 export type StatusFilter = 'all' | 'listed' | 'pending' | 'hidden' | 'gone'
 
 export const STATUS_FILTERS: StatusFilter[] = ['all', 'listed', 'pending', 'hidden', 'gone']

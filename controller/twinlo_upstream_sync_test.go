@@ -174,3 +174,34 @@ func TestTwinloUpstreamModelMultiplierWins(t *testing.T) {
 	require.Equal(t, 1.2, value)
 	require.False(t, own)
 }
+
+func TestAppendTwinloUpstreamRunKeepsLastGoodTable(t *testing.T) {
+	table := []twinloUpstreamModel{{Name: "m"}}
+	var runs []twinloUpstreamRun
+	runs = appendTwinloUpstreamRun(runs, twinloUpstreamRun{Time: 1, Ok: true, Models: table})
+	runs = appendTwinloUpstreamRun(runs, twinloUpstreamRun{Time: 2, Ok: true, Models: table})
+	if runs[0].Models == nil || runs[1].Models != nil {
+		t.Fatalf("only the newest good run keeps its table: %+v", runs)
+	}
+	// Many failures in a row: the good run stays, last, with its table.
+	for i := 0; i < twinloUpstreamMaxRuns+5; i++ {
+		runs = appendTwinloUpstreamRun(runs, twinloUpstreamRun{Time: int64(10 + i), Error: "dns"})
+	}
+	if len(runs) != twinloUpstreamMaxRuns {
+		t.Fatalf("runs = %d", len(runs))
+	}
+	last := runs[len(runs)-1]
+	if last.Time != 2 || len(last.Models) != 1 {
+		t.Fatalf("last good run lost: %+v", last)
+	}
+	for _, run := range runs[:len(runs)-1] {
+		if run.Ok || run.Models != nil {
+			t.Fatalf("unexpected run %+v", run)
+		}
+	}
+	// The next good run takes the table over.
+	runs = appendTwinloUpstreamRun(runs, twinloUpstreamRun{Time: 99, Ok: true, Models: table})
+	if runs[0].Models == nil || runs[len(runs)-1].Models != nil {
+		t.Fatalf("new good run should own the table")
+	}
+}
